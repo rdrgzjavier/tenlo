@@ -55,7 +55,14 @@ tenlo-supabase-AAAA-MM-DD-HHMM/
 
 ## Crear una copia lógica
 
-Requisitos: Docker Desktop, Supabase CLI, `psql` y la cadena **Session pooler** obtenida desde `Connect` en Supabase. La contraseña no se escribe en documentación ni se guarda en el repositorio. Tenlo fija Supabase CLI 3.2.0 como dependencia de desarrollo y la ejecuta con `npx.cmd`; desde CLI v3 los comandos apuntan al entorno local por defecto, por lo que la conexión remota debe indicarse de forma explícita y confirmarse con `npx.cmd supabase db dump --help`.
+Requisitos: Docker Desktop, Supabase CLI, un cliente `psql` y la cadena **Session pooler** obtenida desde `Connect` en Supabase. La contraseña no se escribe en documentación ni se guarda en el repositorio. Tenlo fija Supabase CLI 3.2.0 como dependencia de desarrollo y la ejecuta con `npx.cmd`; desde CLI v3 los comandos apuntan al entorno local por defecto, por lo que la conexión remota debe indicarse de forma explícita y confirmarse con `npx.cmd supabase db dump --help`.
+
+En Windows no es necesario mantener un servidor PostgreSQL local: el preflight acepta `psql` instalado en el sistema o el cliente de la imagen oficial `postgres:17-alpine`. La imagen se validó el 22/11/2026 con PostgreSQL 17.12. Si no está disponible, se prepara una vez con:
+
+```powershell
+docker pull postgres:17-alpine
+docker run --rm postgres:17-alpine psql --version
+```
 
 Antes de conectar con producción, ejecutar el preflight. Debe fallar si falta una herramienta, la variable temporal o una ubicación externa al repositorio:
 
@@ -96,11 +103,19 @@ El verificador rechaza paquetes dentro del repositorio, archivos ausentes o vac�
 2. Identificar la última copia válida anterior al incidente y verificar sus hashes.
 3. Crear un proyecto Supabase nuevo o un entorno local aislado. Crear un proyecto externo o de pago requiere aprobación previa.
 4. Reproducir extensiones y configuración necesarias.
-5. Restaurar con `psql` dentro de una única transacción:
+5. Restaurar con `psql` dentro de una única transacción. Si `psql` está instalado localmente:
 
 ```powershell
 $env:TENLO_RESTORE_DB_URL = "postgresql://postgres.PROJECT_REF:PASSWORD@POOLER:5432/postgres"
 psql --single-transaction --variable ON_ERROR_STOP=1 --file roles.sql --file schema.sql --command "SET session_replication_role = replica" --file data.sql --dbname "$env:TENLO_RESTORE_DB_URL"
+Remove-Item Env:TENLO_RESTORE_DB_URL
+```
+
+Si se usa el cliente aislado de Docker, ejecutar desde la carpeta del paquete ya verificado. La variable se transmite al contenedor sin escribir su valor en el comando ni en el repositorio:
+
+```powershell
+$env:TENLO_RESTORE_DB_URL = "postgresql://postgres.PROJECT_REF:PASSWORD@POOLER:5432/postgres"
+docker run --rm --env TENLO_RESTORE_DB_URL --mount "type=bind,source=$PWD,target=/backup,readonly" postgres:17-alpine sh -c 'psql --single-transaction --variable ON_ERROR_STOP=1 --file /backup/roles.sql --file /backup/schema.sql --command "SET session_replication_role = replica" --file /backup/data.sql --dbname "$TENLO_RESTORE_DB_URL"'
 Remove-Item Env:TENLO_RESTORE_DB_URL
 ```
 

@@ -11,10 +11,30 @@ $localSupabase = Join-Path $repoRoot "node_modules\.bin\supabase.cmd"
 $supabaseAvailable = ($null -ne (Get-Command "supabase" -ErrorAction SilentlyContinue)) -or (Test-Path -LiteralPath $localSupabase -PathType Leaf)
 $checks += [pscustomobject]@{ Check = "command:supabase"; Ready = $supabaseAvailable }
 
-foreach ($command in @("docker", "psql")) {
-  $available = $null -ne (Get-Command $command -ErrorAction SilentlyContinue)
-  $checks += [pscustomobject]@{ Check = "command:$command"; Ready = $available }
+$dockerCommand = Get-Command "docker" -ErrorAction SilentlyContinue
+if ($null -eq $dockerCommand -and -not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
+  $dockerCandidate = Join-Path $env:LOCALAPPDATA "Programs\DockerDesktop\resources\bin\docker.exe"
+  if (Test-Path -LiteralPath $dockerCandidate -PathType Leaf) {
+    $dockerCommand = Get-Item -LiteralPath $dockerCandidate
+  }
 }
+$dockerReady = $false
+if ($null -ne $dockerCommand) {
+  & $dockerCommand.Source info --format '{{.ServerVersion}}' *> $null
+  $dockerReady = $LASTEXITCODE -eq 0
+}
+$checks += [pscustomobject]@{ Check = "docker:engine"; Ready = $dockerReady }
+
+$localPsql = $null -ne (Get-Command "psql" -ErrorAction SilentlyContinue)
+$containerPsql = $false
+if (-not $localPsql -and $dockerReady) {
+  & $dockerCommand.Source image inspect "postgres:17-alpine" *> $null
+  if ($LASTEXITCODE -eq 0) {
+    & $dockerCommand.Source run --rm "postgres:17-alpine" psql --version *> $null
+    $containerPsql = $LASTEXITCODE -eq 0
+  }
+}
+$checks += [pscustomobject]@{ Check = "psql:local_or_postgres17_container"; Ready = ($localPsql -or $containerPsql) }
 
 $dbUrlPresent = -not [string]::IsNullOrWhiteSpace($env:TENLO_DB_URL)
 $checks += [pscustomobject]@{ Check = "environment:TENLO_DB_URL"; Ready = $dbUrlPresent }
