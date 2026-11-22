@@ -55,7 +55,7 @@ tenlo-supabase-AAAA-MM-DD-HHMM/
 
 ## Crear una copia lógica
 
-Requisitos: Docker Desktop, Supabase CLI, un cliente `psql` y la cadena **Session pooler** obtenida desde `Connect` en Supabase. La contraseña no se escribe en documentación ni se guarda en el repositorio. Tenlo fija Supabase CLI 3.2.0 como dependencia de desarrollo y la ejecuta con `npx.cmd`; desde CLI v3 los comandos apuntan al entorno local por defecto, por lo que la conexión remota debe indicarse de forma explícita y confirmarse con `npx.cmd supabase db dump --help`.
+Requisitos: Docker Desktop y Supabase CLI. Tenlo fija Supabase CLI 3.2.0 como dependencia de desarrollo y la ejecuta con `npx.cmd`; desde CLI v3 los comandos apuntan al entorno local por defecto, por lo que la conexión remota debe indicarse explícitamente. El flujo asistido usa la autorización de la CLI y credenciales temporales de Supabase: no solicita ni almacena la contraseña de la base de datos.
 
 En Windows no es necesario mantener un servidor PostgreSQL local: el preflight acepta `psql` instalado en el sistema o el cliente de la imagen oficial `postgres:17-alpine`. La imagen se validó el 22/11/2026 con PostgreSQL 17.12. Si no está disponible, se prepara una vez con:
 
@@ -64,11 +64,19 @@ docker pull postgres:17-alpine
 docker run --rm postgres:17-alpine psql --version
 ```
 
-Antes de conectar con producción, ejecutar el preflight. Debe fallar si falta una herramienta, la variable temporal o una ubicación externa al repositorio:
+La primera vez, autorizar la CLI en una consola personal. El script exporta únicamente el certificado público de Avast a la carpeta temporal para que la conexión TLS confíe en el antivirus; no desactiva Avast ni modifica su configuración:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\backup-preflight.ps1 -OutputRoot "D:\Copias cifradas\Tenlo"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\authenticate-supabase-cli.ps1
 ```
+
+Después, crear la copia con el script específico de Tenlo. Valida la sesión, ejecuta el preflight, solicita credenciales efímeras para el proyecto remoto, genera los tres volcados y sus hashes y restaura las variables temporales al terminar:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\create-backup.ps1
+```
+
+El resultado se guarda por defecto en `Documentos\Copias Tenlo`. Todavía debe cifrarse y verificarse mediante una restauración aislada antes de considerarse recuperable. Si la sesión de la CLI caduca, basta con repetir el script de autorización; no es necesario rotar la contraseña de la base.
 
 En una consola PowerShell fuera del historial compartido:
 

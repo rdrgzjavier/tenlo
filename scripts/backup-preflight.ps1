@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
-  [string]$OutputRoot = ""
+  [string]$OutputRoot = "",
+  [switch]$RemoteAuthReady
 )
 
 $ErrorActionPreference = "Stop"
@@ -36,8 +37,8 @@ if (-not $localPsql -and $dockerReady) {
 }
 $checks += [pscustomobject]@{ Check = "psql:local_or_postgres17_container"; Ready = ($localPsql -or $containerPsql) }
 
-$dbUrlPresent = -not [string]::IsNullOrWhiteSpace($env:TENLO_DB_URL)
-$checks += [pscustomobject]@{ Check = "environment:TENLO_DB_URL"; Ready = $dbUrlPresent }
+$remoteTargetReady = $RemoteAuthReady -or -not [string]::IsNullOrWhiteSpace($env:TENLO_DB_URL)
+$checks += [pscustomobject]@{ Check = "remote:cli_auth_or_TENLO_DB_URL"; Ready = $remoteTargetReady }
 
 $outputReady = $false
 if (-not [string]::IsNullOrWhiteSpace($OutputRoot)) {

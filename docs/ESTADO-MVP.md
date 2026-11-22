@@ -1,6 +1,6 @@
 # Estado del MVP de Tenlo
 
-Fecha de corte: 18 de noviembre de 2026.
+Fecha de corte: 22 de noviembre de 2026.
 
 ## Progreso global
 
@@ -23,8 +23,8 @@ Una tarea solo puntúa como terminada cuando existe implementación o procedimie
 | Búsqueda, comparación y conexión familiar | 15 % | 84 % | 12,6 | Buscar, filtrar, proponer, ver ficha, mapa, guardar favoritos y búsquedas, recuperar criterios y comparar; el 12/11 se validaron persistencia, recuperación y limpieza con una cuenta familiar real sin enviar solicitudes a terceros | Completar solicitud, respuesta y valoración de utilidad con cuentas controladas y automatizar recordatorio y alternativa |
 | Cuentas, consentimiento y privacidad | 15 % | 76 % | 11,4 | Registro por email y Google, confirmación, perfil persistente, recuperación, cierre de sesión visible, historial de consentimiento, exportación y solicitud de baja; la portabilidad `1.2` se validó el 17/11 con una cuenta familiar y sin campos secretos ni identidades ajenas | Probar un alta Google completamente nueva, política legal completa, supresión efectiva y preferencias de comunicación |
 | Medición e informes | 10 % | 97 % | 9,7 | Consentimiento propio sin coste, GTM v6 y GA4 verificados en producción; rechazo sin Google y flujo completo `search_started` → resultados recibido con parámetros; búsquedas y eventos persistentes, embudos privados, North Star e informe privado del proveedor con resultados familiares agregados y recomendaciones acotadas | Validar los informes con actividad real del piloto y construir sus vistas definitivas en Looker Studio |
-| Operación y recuperación del piloto | 5 % | 65 % | 3,3 | Responsable, SLA, playbook, backoffice, exportación, incidencias accionables, runbook de copias, preflight y verificador de integridad; panel privado y filtros comprobados con cuenta administradora | Instalar las herramientas de copia, ejecutar una restauración aislada, preparar CRM/contactos y probar recorridos completos |
-| **Total** | **100 %** |  | **87,9** |  |  |
+| Operación y recuperación del piloto | 5 % | 75 % | 3,8 | Responsable, SLA, playbook, backoffice, exportación, incidencias accionables, runbook, herramientas instaladas y primera copia lógica verificada mediante SHA-256 y sin credenciales visibles | Cifrar y duplicar la copia, ejecutar una restauración aislada, preparar CRM/contactos y probar recorridos completos |
+| **Total** | **100 %** |  | **88,4** |  |  |
 
 El valor mostrado se redondea a **88 %**. Debe actualizarse solo cuando cambie la evidencia de alguno de los ocho bloques, no al añadir tareas futuras al backlog.
 
@@ -36,7 +36,7 @@ El valor mostrado se redondea a **88 %**. Debe actualizarse solo cuando cambie l
 2. Probar el recorrido completo de familia: registro, confirmación, búsqueda, favorito, comparación, solicitud, respuesta y valoración de utilidad.
 3. Completar la identidad del responsable y alinear privacidad, condiciones, consentimientos, retención y canal de derechos.
 4. Contrastar con datos reales del piloto los informes de GA4, Supabase y Looker Studio.
-5. Ejecutar la primera copia lógica cifrada y una restauración en un destino aislado.
+5. Cifrar y duplicar la primera copia lógica ya verificada, y demostrar una restauración en un destino aislado.
 6. Preparar la base operativa de proveedores contactables con fuente, finalidad, estado y exclusiones.
 
 ### Puede seguir siendo manual durante el piloto

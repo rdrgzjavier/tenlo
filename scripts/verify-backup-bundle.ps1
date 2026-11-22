@@ -22,8 +22,10 @@ foreach ($name in $requiredFiles) {
 }
 
 $control = Get-Content -LiteralPath (Join-Path $bundle "control.txt") -Raw
-foreach ($label in @("Fecha:", "Responsable:", "Proyecto:", "CLI:", "Resultado:")) {
-  if (-not $control.Contains($label)) { throw "control.txt no contiene el campo obligatorio $label" }
+foreach ($field in @("fecha", "responsable", "proyecto", "supabase_cli", "resultado")) {
+  if ($control -notmatch "(?im)^$([regex]::Escape($field))\s*[:=]\s*\S+") {
+    throw "control.txt no contiene el campo obligatorio $field."
+  }
 }
 if ($control -match "postgres(?:ql)?://|password=|TENLO_DB_URL") {
   throw "control.txt parece contener una credencial o cadena de conexion."
