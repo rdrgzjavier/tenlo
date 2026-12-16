@@ -53,7 +53,7 @@ export default async function RequestsPage() {
   const hasRequests = Boolean(requests?.length);
 
   return (
-    <main className="section-shell">
+    <div className="section-shell">
       <p className="label">Área personal</p>
       <h1 className="page-title">Mis solicitudes</h1>
       <p className="lead max-w-4xl">Aquí podrás seguir el estado de los contactos iniciados dentro de Tenlo.</p>
@@ -88,6 +88,6 @@ export default async function RequestsPage() {
           <Link href="/buscar" className="btn-primary mt-6">Buscar opciones</Link>
         </div>
       )}
-    </main>
+    </div>
   );
 }

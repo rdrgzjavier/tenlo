@@ -84,7 +84,7 @@ export default async function ProviderPerformancePage() {
   ].slice(0, 3);
 
   return (
-    <main className="section-shell print:bg-white print:py-0">
+    <div className="section-shell print:bg-white print:py-0">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div><p className="label">Informe privado</p><h1 className="page-title">Rendimiento en Tenlo</h1><p className="lead">{names}</p></div>
         <PrintProviderReportButton />
@@ -126,6 +126,6 @@ export default async function ProviderPerformancePage() {
 
       <div className="mt-6 rounded-2xl border border-line bg-soft p-4 text-sm leading-6 text-muted"><strong className="text-ink">Cómo interpretar este informe.</strong> Las señales de visibilidad se registran solo cuando existe consentimiento estadístico. Una visita o una intención de contacto no equivale a una contratación. Los valores cero significan que no se registró actividad consentida en el periodo.</div>
       <Link href="/solicitudes-profesionales" className="btn-secondary mt-6 print:hidden">Volver a solicitudes</Link>
-    </main>
+    </div>
   );
 }

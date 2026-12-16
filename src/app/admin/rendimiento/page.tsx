@@ -374,7 +374,7 @@ export default async function AdminDirectoryPerformancePage({ searchParams }: { 
   const operationalError = requestsResult.error || feedbackResult.error || searchEventsResult.error || businessClaimsResult.error;
 
   return (
-    <main className="section-shell">
+    <div className="section-shell">
       <Link href="/admin" className="inline-flex min-h-11 items-center gap-2 font-bold text-ink underline"><ArrowLeft size={18} aria-hidden />Volver a operación</Link>
       <p className="label mt-6">Informe interno</p>
       <h1 className="page-title">Rendimiento de fichas</h1>
@@ -490,6 +490,6 @@ export default async function AdminDirectoryPerformancePage({ searchParams }: { 
           </div>
         ) : <p className="mt-5 rounded-2xl border border-line bg-soft p-4 text-sm text-muted">Todavía no hay eventos consentidos suficientes. El histórico empezará a construirse tras desplegar esta medición.</p>}
       </section>
-    </main>
+    </div>
   );
 }

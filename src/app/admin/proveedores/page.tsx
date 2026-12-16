@@ -232,7 +232,7 @@ export default async function AdminProvidersPage({ searchParams }: { searchParam
   const queryError = businessResult.error || profilesResult.error || claimsResult.error || connectionsResult.error || servicesResult.error || approvalsResult.error;
 
   return (
-    <main className="section-shell">
+    <div className="section-shell">
       <Link href="/admin" className="inline-flex min-h-11 items-center gap-2 font-bold text-ink underline"><ArrowLeft size={18} aria-hidden />Volver a operación</Link>
       <p className="label mt-6">Informe interno</p>
       <h1 className="page-title">Proveedores del piloto</h1>
@@ -290,6 +290,6 @@ export default async function AdminProvidersPage({ searchParams }: { searchParam
       </div>
 
       <p className="mt-6 rounded-2xl border border-line bg-soft p-4 text-sm leading-6 text-slatecopy">Este informe no afirma que una ficha esté activa solo por estar aprobada. La actividad requiere una acción reciente; la disponibilidad requiere que el proveedor acepte solicitudes; y la verificación sigue siendo una señal independiente.</p>
-    </main>
+    </div>
   );
 }

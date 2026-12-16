@@ -128,7 +128,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
   const interests = rankInterests(filteredProfiles.map((profile) => profile.interests));
 
   return (
-    <main className="section-shell">
+    <div className="section-shell">
       <Link href="/admin" className="inline-flex items-center gap-2 text-sm font-bold text-ink underline"><ArrowLeft size={16} aria-hidden />Volver a operación</Link>
       <p className="label mt-6">Informe privado</p>
       <h1 className="page-title">Usuarios y consentimiento</h1>
@@ -175,6 +175,6 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
       </div>
 
       <p className="mt-6 rounded-2xl border border-line bg-soft p-4 text-sm leading-6 text-slatecopy">No uses estos datos para enviar campañas hasta confirmar la base jurídica, excluir bajas, rebotes y quejas, y filtrar por consentimiento de marketing activo.</p>
-    </main>
+    </div>
   );
 }
