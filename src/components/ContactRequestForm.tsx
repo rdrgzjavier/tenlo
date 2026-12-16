@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { pushTrackingEvent } from "@/lib/analytics";
+import { submitContactRequest } from "@/lib/submit-contact-request";
 
 type ContactRequestFormProps = {
   targetId: string;
@@ -24,16 +25,15 @@ export default function ContactRequestForm({ targetId, title, categoryId, munici
     const formData = new FormData(form);
     const message = String(formData.get("message") || "").trim();
     const contactPreference = String(formData.get("contactPreference") || "tenlo");
-    const response = await fetch("/api/connection-request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ targetId, message, contactPreference, adultConfirmation: formData.get("adultConfirmation") === "on" }) });
-    const result = (await response.json()) as { eventId?: string; error?: string };
-    if (response.status === 401) {
+    const result = await submitContactRequest({ targetId, message, contactPreference, adultConfirmation: formData.get("adultConfirmation") === "on" });
+    if (result.status === "login") {
       setStatus("login");
       return;
     }
-    if (!response.ok || !result.eventId) {
-      pushTrackingEvent("request_failed", { item: targetId, category: categoryId });
+    if (result.status === "error") {
       setStatus("error");
-      setError(result.error || "No hemos podido enviar la solicitud. Inténtalo de nuevo.");
+      setError(result.error);
+      pushTrackingEvent("request_failed", { item: targetId, category: categoryId });
       return;
     }
 
@@ -84,7 +84,7 @@ export default function ContactRequestForm({ targetId, title, categoryId, munici
           Para enviar y consultar la respuesta necesitas iniciar sesión. <Link href={`/login?next=${encodeURIComponent(`/solicitar?item=${targetId}`)}`} className="font-semibold text-ink underline">Entrar o crear cuenta</Link>
         </div>
       ) : null}
-      {error ? <p className="rounded-xl border border-coral/30 bg-coral/10 p-3 text-sm font-semibold text-coral" role="alert">{error}</p> : null}
+      {error ? <p className="rounded-xl border border-coral/30 bg-coral/10 p-3 text-sm font-semibold text-coral" role="alert">{error} <Link href="/solicitudes" className="underline">Ver mis solicitudes</Link></p> : null}
       <button type="submit" className="btn-primary w-full sm:w-fit" disabled={status === "sending"}>{status === "sending" ? "Enviando..." : "Enviar solicitud"}</button>
     </form>
   );

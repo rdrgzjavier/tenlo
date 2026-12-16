@@ -17,7 +17,8 @@ function hasPublishedListings(listings: Listing[], categoryId: string, municipal
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const { centers, listings, providers } = await loadDirectorySnapshot();
   const staticRoutes = ["", "/buscar", "/categoria", "/centros", "/servicios", "/comunidad"];
-  const trustRoutes = ["/privacidad", "/aviso-legal", "/cookies", "/normas-comunidad", "/contacto", "/sugerencias"];
+  // Keep noindex legal pages accessible from the footer, not in the indexable sitemap.
+  const trustRoutes = ["/cookies", "/normas-comunidad", "/contacto", "/sugerencias"];
   const zoneRoutes = municipalities.map((municipality) => `/zonas/${municipality.slug}`);
   const localRoutes = municipalities.flatMap((municipality) => (
     categories

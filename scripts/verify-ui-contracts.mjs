@@ -109,3 +109,29 @@ for (const [condition, message] of checks) {
   assert(condition, message);
   console.log(`OK ${message}`);
 }
+
+const { submitContactRequest } = await import("../src/lib/submit-contact-request.ts");
+const inquiry = { targetId: "qa-listing", message: "Consulta ficticia para la prueba", contactPreference: "tenlo", adultConfirmation: true };
+const contactFailure = async (send) => {
+  let attempts = 0;
+  const result = await submitContactRequest(inquiry, (...args) => { attempts += 1; return send(...args); });
+  assert.equal(attempts, 1, "No se debe reintentar un envío de resultado incierto automáticamente.");
+  assert.equal(result.status, "error");
+  assert.match(result.error, /Revisa Mis solicitudes/);
+};
+await contactFailure(async () => { throw new TypeError("fetch failed"); });
+await contactFailure(async () => new Response("<html>502</html>", { status: 502 }));
+await contactFailure(async () => Response.json({ error: "Fallo temporal" }, { status: 503 }));
+await contactFailure(async () => Response.json({ ok: true, eventId: 123 }));
+assert.deepEqual(await submitContactRequest(inquiry, async () => new Response("No autorizado", { status: 401 })), { status: "login" });
+assert.deepEqual(await submitContactRequest(inquiry, async () => Response.json({ error: "Canal no válido" }, { status: 400 })), { status: "error", error: "Canal no válido" });
+assert.deepEqual(await submitContactRequest(inquiry, async (url, init) => {
+  assert.equal(url, "/api/connection-request");
+  assert.equal(init.method, "POST");
+  assert.deepEqual(JSON.parse(init.body), inquiry);
+  return Response.json({ eventId: "qa-event-id" });
+}), { status: "sent", eventId: "qa-event-id" });
+const contactRequestForm = await read("src/components/ContactRequestForm.tsx");
+assert.match(contactRequestForm, /if \(result\.status === "error"\)\s*\{\s*setStatus\("error"\);\s*setError\(result\.error\);/);
+assert.match(contactRequestForm, /role="alert".*href="\/solicitudes"/);
+console.log("OK La solicitud familiar recupera el formulario ante fallos de red o respuesta y no reintenta automáticamente.");
