@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { ADMIN_EMAIL, escapeHtml, sendMail, tenloEmailShell } from "@/lib/mail";
+import { ADMIN_EMAIL, MailProviderError, sendMail, tenloActionEmail, tenloEmailLink } from "@/lib/mail";
+import { categories } from "@/lib/mock-data";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -37,16 +39,44 @@ export async function POST(request: Request) {
   }
   if (!recipient) return NextResponse.json({ error: "La ficha no tiene un email de contacto." }, { status: 409 });
 
-  const html = tenloEmailShell("Recordatorio de solicitud pendiente", `<p style="margin:0 0 14px;line-height:1.6">Tienes una solicitud pendiente de respuesta para <strong>${escapeHtml(business.business_name)}</strong>.</p><p style="margin:0 0 14px;line-height:1.6">Indica si puedes atenderla o si no tienes disponibilidad. La familia recibirá tu respuesta dentro de Tenlo sin que veas sus datos de contacto.</p><p style="margin:20px 0"><a href="https://tenlo.es/solicitudes-profesionales" style="display:inline-block;border-radius:10px;background:#5B46FF;color:#fff;padding:12px 18px;font-weight:700;text-decoration:none">Responder solicitud</a></p><p style="margin:0;color:#475569;font-size:14px;line-height:1.6">Categoría: ${escapeHtml(connection.category_id || "No indicada")} · Zona: ${escapeHtml(connection.municipality || "No indicada")}</p>`);
-  try {
-    const result = await sendMail({ to: recipient, subject: `Solicitud pendiente para ${business.business_name}`, html, replyTo: ADMIN_EMAIL });
-    if (!result.sent) return NextResponse.json({ error: "El servicio de correo no está configurado." }, { status: 503 });
-  } catch (error) {
-    console.error("No se pudo recordar la solicitud al proveedor", error);
-    return NextResponse.json({ error: "No hemos podido enviar el recordatorio." }, { status: 502 });
+  const category = categories.find((item) => item.id === connection.category_id)?.name ?? "No indicada";
+  const notification = tenloActionEmail("Recordatorio de solicitud pendiente", [
+    `Tienes una solicitud pendiente de respuesta para ${business.business_name}.`,
+    "Indica si puedes atenderla o si no tienes disponibilidad. La familia recibirá tu respuesta dentro de Tenlo sin que veas sus datos de contacto.",
+    `Categoría: ${category} · Zona: ${connection.municipality || "No indicada"}`
+  ], { label: "Responder solicitud", url: tenloEmailLink("/solicitudes-profesionales") });
+
+  const claimId = randomUUID();
+  const providerId = connection.provider_id;
+  const setClaim = (action: "claim" | "rejected" | "accepted") => supabase.rpc("manage_provider_reminder_claim", {
+    target_request_id: recordId, target_provider_id: providerId, claim_id: claimId, action_name: action
+  });
+  const { data: claimed, error: claimError } = await setClaim("claim");
+  if (claimError) return NextResponse.json({ error: "No se pudo reservar el recordatorio. No se ha enviado." }, { status: 500 });
+  if (!claimed) return NextResponse.json({ error: "La solicitud cambió o hay un recordatorio pendiente de verificar. No se ha reenviado." }, { status: 409 });
+
+  async function releaseRejected() {
+    const { data, error } = await setClaim("rejected");
+    return !error && data === true;
   }
 
-  const { data: updated, error: updateError } = await supabase.rpc("record_provider_request_reminder", { target_request_id: recordId });
+  try {
+    const result = await sendMail({ to: recipient, subject: `Solicitud pendiente para ${business.business_name}`, ...notification, replyTo: ADMIN_EMAIL, timeoutMs: 10_000 });
+    if (!result.sent) {
+      const released = await releaseRejected();
+      return NextResponse.json({ error: released
+        ? "El servicio de correo no está configurado."
+        : "No se envió el recordatorio. La reserva necesita revisión antes de reintentar." }, { status: 503 });
+    }
+  } catch (error) {
+    const rejected = error instanceof MailProviderError && [400, 401, 403, 404, 405, 413, 415, 422, 429].includes(error.status);
+    const released = rejected && await releaseRejected();
+    return NextResponse.json({ error: released
+      ? "El proveedor de correo rechazó el envío. Puedes reintentarlo."
+      : "No se pudo confirmar el envío. No reintentes hasta comprobar el correo." }, { status: 502 });
+  }
+
+  const { data: updated, error: updateError } = await setClaim("accepted");
   if (updateError || !updated) return NextResponse.json({ error: "El email se envió, pero no se pudo registrar. No lo repitas sin revisar." }, { status: 500 });
   await supabase.from("admin_queue_notes").insert({ queue: "connection", record_id: recordId, note: `Recordatorio enviado al titular de ${business.business_name}.`, created_by: authData.user.id });
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
