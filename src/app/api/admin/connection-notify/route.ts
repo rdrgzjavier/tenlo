@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { ADMIN_EMAIL, BRAND, MailProviderError, escapeHtml, sendMail, tenloEmailShell } from "@/lib/mail";
+import { ADMIN_EMAIL, MailProviderError, sendMail, tenloActionEmail, tenloEmailLink } from "@/lib/mail";
+import { categories } from "@/lib/mock-data";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -74,10 +75,12 @@ export async function POST(request: Request) {
   }
   if (!recipient) return NextResponse.json({ error: "La ficha no tiene un email de contacto disponible." }, { status: 409 });
 
-  const html = tenloEmailShell(
-    "Tienes una nueva solicitud en Tenlo",
-    `<p style="margin:0 0 14px;line-height:1.6">Una familia ha enviado una solicitud a <strong>${escapeHtml(businessProfile.business_name)}</strong>.</p><p style="margin:0 0 14px;line-height:1.6">Puedes consultar la necesidad y responder desde tu bandeja privada. Tenlo no mostrará en ella la identidad, el email ni el teléfono de la familia.</p><p style="margin:20px 0"><a href="${escapeHtml(BRAND.siteUrl.replace(/\/$/, ""))}/solicitudes-profesionales" style="display:inline-block;border-radius:10px;background:#5B46FF;color:#fff;padding:12px 18px;font-weight:700;text-decoration:none">Revisar solicitud</a></p><p style="margin:0;color:#475569;font-size:14px;line-height:1.6">Categoría: ${escapeHtml(connectionRequest.category_id || "No indicada")} · Zona: ${escapeHtml(connectionRequest.municipality || "No indicada")}</p>`
-  );
+  const category = categories.find((item) => item.id === connectionRequest.category_id)?.name ?? "No indicada";
+  const notification = tenloActionEmail("Tienes una nueva solicitud en Tenlo", [
+    `Una familia ha enviado una solicitud a ${businessProfile.business_name}.`,
+    "Entra en tu bandeja privada para leer la consulta y responder a través de Tenlo. La bandeja no muestra el nombre, el email ni el teléfono de la familia.",
+    `Categoría: ${category} · Zona: ${connectionRequest.municipality || "No indicada"}`
+  ], { label: "Revisar solicitud", url: tenloEmailLink("/solicitudes-profesionales") });
 
   // The conditional UPDATE is atomic. Only the winner contacts the mail provider.
   const claim = randomUUID();
@@ -115,7 +118,7 @@ export async function POST(request: Request) {
     const result = await sendMail({
       to: recipient,
       subject: `Nueva solicitud para ${businessProfile.business_name}`,
-      html,
+      ...notification,
       replyTo: ADMIN_EMAIL,
       timeoutMs: 10_000
     });

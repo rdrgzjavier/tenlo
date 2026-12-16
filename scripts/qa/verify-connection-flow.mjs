@@ -13,6 +13,7 @@ const { pgcrypto } = await import(new URL("dist/contrib/pgcrypto.js", packageRoo
 const db = new PGlite({ extensions: { pgcrypto } });
 const mail = [];
 let deliveryFails = false;
+let invalidRecipient;
 let loseMailResponse = false;
 let pauseProviderMail;
 const contexts = new AsyncLocalStorage();
@@ -128,6 +129,8 @@ try {
         case "next/server": return stub("export const NextResponse=Response;");
         case "@/lib/directory-repository": return stub("export const loadDirectorySnapshot = async () => globalThis.__tenloLocalQa;");
         case "@/lib/supabase/server": return stub("export const createSupabaseServerClient = async () => globalThis.__tenloLocalQa.client;");
+        case "./display-labels": return { url: new URL("../../src/lib/display-labels.ts", import.meta.url).href, shortCircuit: true };
+        case "@/lib/mock-data": return { url: new URL("../../src/lib/mock-data.ts", import.meta.url).href, shortCircuit: true };
         case "@/lib/mail": return { url: new URL("../../src/lib/mail.ts", import.meta.url).href, shortCircuit: true };
         default: return next(specifier,context);
       }
@@ -136,13 +139,14 @@ try {
 
   process.env.RESEND_API_KEY = "local-non-secret";
   process.env.ADMIN_EMAIL = address("admin");
-  process.env.NEXT_PUBLIC_SITE_URL = "https://preview.tenlo-test.invalid";
+  process.env.NEXT_PUBLIC_SITE_URL = "https://preview.tenlo-test.invalid/";
   process.env.MAIL_FROM = `Tenlo QA <${address("sender")}>`;
   globalThis.fetch = async (url, opts) => {
     assert.equal(String(url), "https://api.resend.com/emails", "No external fetch is allowed");
     assert.equal(opts.method, "POST");
     const values = JSON.parse(opts.body);
     assert.match(values.to, /@tenlo-test\.invalid$/);
+    if (values.to === invalidRecipient) return new Response("fallo simulado", {status:422});
     if (deliveryFails && values.to === address("provider")) return new Response("fallo simulado", {status:422});
     mail.push(values);
     if (values.to === address("provider")) {
@@ -174,6 +178,20 @@ try {
   assert.equal(rows[0].status, "submitted");
   assert.equal(rows[0].provider_id, business);
   assert.deepEqual(mail.map(m=>m.to), [address("admin"), address("family")]);
+  const [adminCopy, familyCopy] = mail;
+  assert.equal(adminCopy.reply_to, undefined);
+  for (const [copy, path, subject] of [
+    [adminCopy, "/admin#solicitudes", "Nueva solicitud protegida en Tenlo"],
+    [familyCopy, "/solicitudes", "Hemos recibido tu solicitud en Tenlo"],
+  ]) {
+    assert.equal(copy.subject, subject);
+    for (const body of [copy.html, copy.text]) {
+      assert.ok(body.includes(`https://preview.tenlo-test.invalid${path}`));
+      assert.ok(!body.includes(address("family")) && !body.includes(form.message));
+    }
+    assert.ok(copy.html.includes("/brand/tenlo-isotipo-192.png"));
+  }
+  assert.match(familyCopy.text, /no significa que el proveedor ya la haya visto/);
   const id = rows[0].id;
 
   for (const role of ["family","provider","inactiveAdmin"]) await call(notify, role, { recordId:id }, 403);
@@ -201,7 +219,11 @@ try {
   assert.equal(rows[0].status, "delivered");
   assert.ok(rows[0].provider_notified_at);
   assert.equal(mail[2].to, address("provider"));
-  assert.ok(mail[2].html.includes("https://preview.tenlo-test.invalid/solicitudes-profesionales"));
+  for (const body of [mail[2].html, mail[2].text]) {
+    assert.ok(body.includes("https://preview.tenlo-test.invalid/solicitudes-profesionales"));
+    assert.ok(body.includes("Campamentos y días sin cole"));
+    assert.ok(!body.includes(address("family")) && !body.includes(form.message));
+  }
   assert.ok(!mail[2].html.includes(address("family")) && !mail[2].html.includes(form.message));
   await call(notify, "admin", {recordId:id}, 409);
   assert.equal(mail.length, 3);
@@ -281,6 +303,17 @@ try {
   assert.equal(uncertain.provider_notified_at, null);
   assert.equal(uncertain.status, "submitted");
   console.log("PASS: concurrent admins generated one email; an accepted but unconfirmed email cannot be sent again.");
+  for (const failedRole of ["family", "admin"]) {
+    const before = mail.length;
+    invalidRecipient = address(failedRole);
+    const received = await call(intake, "family", { ...form, idempotencyKey: randomUUID() }, 200);
+    assert.ok(received.eventId);
+    assert.equal(received.emailSent, failedRole !== "admin");
+    assert.equal(mail.length, before + 1);
+    assert.equal(mail[before].to, address(failedRole === "family" ? "admin" : "family"));
+  }
+  assert.equal((await getRequests()).length, 7);
+  console.log("PASS: text and HTML have isolated CTAs and no family contact data; either notification can fail independently without losing the request.");
   hook.deregister();
 } finally {
   await db.close();

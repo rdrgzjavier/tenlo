@@ -57,8 +57,8 @@ export default function ContactRequestForm({ targetId, title, categoryId, munici
   if (status === "sent") {
     return (
       <div className="rounded-2xl border border-sage/40 bg-sage/10 p-5" role="status">
-        <h2 className="text-xl font-semibold text-ink">Solicitud enviada</h2>
-        <p className="mt-2 text-sm leading-6 text-slatecopy">La hemos registrado correctamente. El objetivo del piloto es darte una respuesta o alternativa en un máximo de 48 horas.</p>
+        <h2 className="text-xl font-semibold text-ink">Solicitud recibida</h2>
+        <p className="mt-2 text-sm leading-6 text-slatecopy">La hemos registrado en Tenlo. Puedes seguir su estado y consultar la respuesta en Mis solicitudes.</p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Link href="/solicitudes" className="btn-primary">Ver mis solicitudes</Link>
           <Link href="/buscar" className="btn-secondary">Seguir buscando</Link>
