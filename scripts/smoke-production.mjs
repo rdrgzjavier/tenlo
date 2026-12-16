@@ -149,7 +149,14 @@ const invalidAuthResponse = await fetchWithTimeout(`${baseUrl}/auth/callback`, {
   redirect: "manual"
 });
 const invalidAuthLocation = invalidAuthResponse.headers.get("location") || "";
-const invalidAuthOk = invalidAuthResponse.status === 303 && invalidAuthLocation.endsWith("/restablecer-contrasena?error=invalid_link");
+const invalidAuthUrl = invalidAuthLocation ? new URL(invalidAuthLocation, baseUrl) : null;
+const invalidAuthOk = invalidAuthResponse.status === 303
+  && invalidAuthUrl?.origin === new URL(baseUrl).origin
+  && invalidAuthUrl?.pathname === "/auth/confirmar"
+  && invalidAuthUrl.searchParams.get("error") === "invalid_link"
+  && invalidAuthUrl.searchParams.get("type") === "recovery"
+  && !invalidAuthUrl.searchParams.has("token_hash")
+  && !invalidAuthUrl.searchParams.has("next");
 console.log(`${invalidAuthOk ? "OK" : "FAIL"} ${invalidAuthResponse.status} /auth/callback · token inválido rechazado`);
 failed ||= !invalidAuthOk;
 
