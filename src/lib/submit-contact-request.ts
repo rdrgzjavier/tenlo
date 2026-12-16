@@ -3,6 +3,7 @@ type ContactRequestInput = {
   message: string;
   contactPreference: string;
   adultConfirmation: boolean;
+  idempotencyKey?: string;
 };
 
 type ContactRequestResult =

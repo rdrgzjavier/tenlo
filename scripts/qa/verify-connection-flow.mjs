@@ -1,0 +1,254 @@
+import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
+import { registerHooks } from "node:module";
+import { pathToFileURL } from "node:url";
+import { randomUUID } from "node:crypto";
+
+// Run using Node 24, with PGlite installed out of tree. No remote database or mail.
+if (!process.env.TENLO_QA_PGLITE) throw new Error("Indica TENLO_QA_PGLITE según scripts/qa/README.md.");
+const packageRoot = pathToFileURL(`${process.env.TENLO_QA_PGLITE}/`);
+const { PGlite } = await import(new URL("dist/index.js", packageRoot));
+const { pgcrypto } = await import(new URL("dist/contrib/pgcrypto.js", packageRoot));
+const db = new PGlite({ extensions: { pgcrypto } });
+const mail = [];
+let deliveryFails = false;
+let lostResponse = false;
+const callerIds = Object.fromEntries(["family", "otherFamily", "admin", "inactiveAdmin", "provider", "otherProvider"].map((key) => [key, randomUUID()]));
+const address = (role) => `${role.toLowerCase()}@tenlo-test.invalid`;
+const business = randomUUID();
+const listing = { id: "qa-activity", slug: "qa-activity", title: "Actividad ficticia", categoryId: "campamentos", municipality: "Las Rozas" };
+const q = (name) => {
+  assert.match(name, /^[a-z_][a-z_0-9]*$/);
+  return `"${name}"`;
+};
+
+try {
+  await db.exec(`
+    create role anon;
+    create role authenticated;
+    create role service_role;
+    create schema auth;
+    grant usage on schema auth to authenticated, anon, service_role;
+    create table auth.users(id uuid primary key default gen_random_uuid(), email text,raw_user_meta_data jsonb default '{}', created_at timestamptz default now());
+    create function auth.uid() returns uuid language sql stable as $$
+      select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+    $$;
+  `);
+  const directory = new URL("../../supabase/migrations/", import.meta.url);
+  const migrations = (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort();
+  for (const migration of migrations) await db.exec(await readFile(new URL(migration, directory), "utf8"));
+
+  for (const [key, id] of Object.entries(callerIds)) {
+    await db.query("insert into auth.users(id,email) values ($1,$2)", [id, address(key)]);
+    const role = /admin/i.test(key) ? "tenlo_admin" : /provider/i.test(key) ? "activity_provider" : "family";
+    await db.query(`insert into public.profiles(id,role,status,display_name,contact_email,is_test)
+      values ($1,$2,$3,$4,$5,true) on conflict(id) do update set
+      role=excluded.role,status=excluded.status,contact_email=excluded.contact_email,is_test=true`,
+    [id, role, key === "inactiveAdmin" ? "pending_review" : "approved", key, address(key)]);
+  }
+  await db.query(`insert into public.business_profiles(id,owner_id,business_name,category,contact_email,status,accepts_requests,is_test)
+    values ($1,$2,'Proveedor ficticio','campamentos',$3,'approved',true,true)`, [business, callerIds.provider, address("provider")]);
+  await db.query(`insert into public.services(business_profile_id,external_key,slug,title,category_id,municipality,description,status)
+    values ($1,$2,$2,'Actividad ficticia','campamentos','Las Rozas','Sin proveedor real','approved')`, [business, listing.id]);
+
+  // Keep the real RLS grants and DB functions: the adapter replaces only PostgREST and Auth transport.
+  let actor;
+  const query = async (sql, args) => db.transaction(async (tx) => {
+    await tx.exec("set local role authenticated");
+    await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [callerIds[actor] || ""]);
+    return tx.query(sql, args);
+  });
+
+  function from(table) {
+    const filters = [];
+    let mode = "select", columns = "*", row, conflict;
+    const run = async (single) => {
+      const args = [];
+      const value = (v) => { args.push(v); return `$${args.length}`; };
+      const cols = columns === "*" ? "*" : columns.split(",").map(q).join(",");
+      let sql;
+      if (mode === "insert" || mode === "upsert") {
+        const keys = Object.keys(row);
+        sql = `insert into public.${q(table)}(${keys.map(q)}) values (${Object.values(row).map(value)})`;
+        if (mode === "upsert") {
+          sql += ` on conflict (${q(conflict)}) do update set useful=excluded.useful,outcome=excluded.outcome`;
+        }
+      } else {
+        sql = mode === "update"
+          ? `update public.${q(table)} set ${Object.entries(row).map(([k,v]) => `${q(k)}=${value(v)}`)}`
+          : `select ${cols} from public.${q(table)}`;
+        if (filters.length) sql += " where " + filters.map(([c,op,v]) => `${q(c)}${op === "is" ? " is null" : `=${value(v)}`}`).join(" and ");
+        if (mode === "update") sql += ` returning ${cols}`;
+      }
+      try {
+        const r = await query(sql, args);
+        return { data: single ? (r.rows[0] ?? null) : r.rows, error: null };
+      } catch (error) {
+        return { data: null, error };
+      }
+    };
+    const f = {
+      select(c) { columns = c; return f; },
+      eq(c,v) { filters.push([c,"eq",v]); return f; },
+      is(c,v) { assert.equal(v,null); filters.push([c,"is",v]); return f; },
+      insert(v) { mode = "insert"; row = v; return f; },
+      upsert(v, opts) { mode = "upsert"; row = v; conflict = opts.onConflict; return f; },
+      update(v) { mode = "update"; row = v; return f; },
+      maybeSingle() { return run(true); },
+      then(resolve,reject) { return run(false).then(resolve,reject); }
+    };
+    return f;
+  }
+
+  globalThis.__tenloLocalQa = {
+    listings: [listing],
+    client: {
+      auth: { getUser: async () => ({ data: { user: actor ? { id: callerIds[actor], email: address(actor) } : null } }) },
+      from,
+      rpc: async (name, args) => {
+        try {
+          const names = Object.keys(args);
+          const r = await query(`select public.${q(name)}(${names.map((key,i) => `${q(key)}=>$${i+1}`)}) as result`, Object.values(args));
+          return { data: r.rows[0].result, error: null };
+        } catch (error) {
+          return { data: null, error };
+        }
+      }
+    }
+  };
+
+  const stub = (source) => ({ url: `data:text/javascript,${encodeURIComponent(source)}`, shortCircuit: true });
+  const hook = registerHooks({
+    resolve(specifier, context, next) {
+      switch (specifier) {
+        case "next/server": return stub("export const NextResponse=Response;");
+        case "@/lib/directory-repository": return stub("export const loadDirectorySnapshot = async () => globalThis.__tenloLocalQa;");
+        case "@/lib/supabase/server": return stub("export const createSupabaseServerClient = async () => globalThis.__tenloLocalQa.client;");
+        case "@/lib/mail": return { url: new URL("../../src/lib/mail.ts", import.meta.url).href, shortCircuit: true };
+        default: return next(specifier,context);
+      }
+    }
+  });
+
+  process.env.RESEND_API_KEY = "local-non-secret";
+  process.env.ADMIN_EMAIL = address("admin");
+  process.env.MAIL_FROM = `Tenlo QA <${address("sender")}>`;
+  globalThis.fetch = async (url, opts) => {
+    assert.equal(String(url), "https://api.resend.com/emails", "No external fetch is allowed");
+    assert.equal(opts.method, "POST");
+    const values = JSON.parse(opts.body);
+    assert.match(values.to, /@tenlo-test\.invalid$/);
+    if (deliveryFails && values.to === address("provider")) return new Response("fallo simulado", {status:503});
+    mail.push(values);
+    return Response.json({ id: "qa-mail-captured" });
+  };
+
+  const paths = ["connection-request", "admin/connection-notify", "provider/connection-response", "connection-feedback"];
+  const [intake, notify, reply, feedback] = await Promise.all(paths.map((path) => import(new URL(`../../src/app/api/${path}/route.ts`,import.meta.url))));
+  const call = async (route, user, json, expected) => {
+    actor = user;
+    const response = await route.POST(new Request("http://local.invalid/api/test", {
+      method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify(json)
+    }));
+    const result = await response.json();
+    assert.equal(response.status, expected, JSON.stringify(result));
+    return result;
+  };
+
+  const form = { targetId: listing.id, adultConfirmation: true, message: "Preferimos horario de tarde, consulta ficticia.", contactPreference: "tenlo" };
+  const getRequests = () => db.query("select id,status,provider_id,provider_notified_at,first_response_at from public.connection_requests order by created_at").then(r => r.rows);
+  const getFeedback = () => db.query("select request_id,family_id,useful,outcome from public.connection_feedback").then(r => r.rows);
+  await call(intake, null, form, 401);
+  assert.equal((await getRequests()).length, 0);
+  await call(intake, "family", form, 200);
+  let rows = await getRequests();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].status, "submitted");
+  assert.equal(rows[0].provider_id, business);
+  assert.deepEqual(mail.map(m=>m.to), [address("admin"), address("family")]);
+  const id = rows[0].id;
+
+  for (const role of ["family","provider","inactiveAdmin"]) await call(notify, role, { recordId:id }, 403);
+  deliveryFails = true;
+  await call(notify, "admin", {recordId:id}, 502);
+  rows = await getRequests();
+  assert.equal(rows[0].status, "submitted");
+  assert.equal(rows[0].provider_notified_at, null);
+  assert.equal(mail.length, 2);
+  deliveryFails = false;
+  await call(notify, "admin", {recordId:id}, 200);
+  rows = await getRequests();
+  assert.equal(rows[0].status, "delivered");
+  assert.ok(rows[0].provider_notified_at);
+  assert.equal(mail[2].to, address("provider"));
+  assert.match(mail[2].html, /solicitudes-profesionales/);
+  assert.ok(!mail[2].html.includes(address("family")) && !mail[2].html.includes(form.message));
+  await call(notify, "admin", {recordId:id}, 409);
+  assert.equal(mail.length, 3);
+
+  actor = "otherProvider";
+  assert.deepEqual((await query("select * from public.get_provider_connection_requests()", [])).rows, []);
+  actor = "provider";
+  const providerInbox = (await query("select * from public.get_provider_connection_requests()", [])).rows;
+  assert.equal(providerInbox.length, 1);
+  assert.equal(providerInbox[0].id, id);
+  assert.equal(providerInbox[0].message, form.message);
+  for (const field of ["family_id","contact_email","phone"]) assert.ok(!(field in providerInbox[0]));
+  actor = "otherFamily";
+  assert.deepEqual((await query("select id from public.connection_requests", [])).rows, []);
+
+  const answer = {recordId:id,status:"responded",responseSummary:"Hay una plaza ficticia el martes por la tarde.",relevance:"relevant"};
+  await call(reply, "otherProvider", answer, 403);
+  assert.equal((await getRequests())[0].status, "delivered");
+  await call(reply, "provider", answer, 200);
+  assert.equal((await getRequests())[0].status, "responded");
+  assert.ok((await getRequests())[0].first_response_at);
+  const outcome = { requestId:id, useful:true, outcome:"information" };
+  for (const role of ["otherFamily","provider"]) await call(feedback, role, outcome, 403);
+  await call(feedback, "family", outcome, 200);
+  assert.deepEqual(await getFeedback(), [{ request_id:id,family_id:callerIds.family,useful:true,outcome:"information" }]);
+  console.log(`PASS: ${migrations.length} migrations, intake->assigned->delivered->responded->useful, role negatives, failed mail and duplicate sequential notify.`);
+
+  // Simulate the HTTP response disappearing after the real route has persisted a second request.
+  actor = "family";
+  const { submitContactRequest } = await import("../../src/lib/submit-contact-request.ts");
+  const originalDraft = { ...form, idempotencyKey: randomUUID() };
+  let savedEventId;
+  const postSaveDisconnect = async (url, options) => {
+    assert.equal(url, "/api/connection-request");
+    const response = await intake.POST(new Request("http://local.invalid/api/test", options));
+    assert.equal(response.status, 200);
+    savedEventId = (await response.json()).eventId;
+    lostResponse = true;
+    throw new TypeError("disconnected after save");
+  };
+  assert.equal((await submitContactRequest(originalDraft, postSaveDisconnect)).status, "error");
+  assert.equal(lostResponse, true);
+  assert.equal((await getRequests()).length, 2, "The client sends exactly once and never retries automatically");
+  const previousMailCount = mail.length;
+  const replay = await call(intake, "family", originalDraft, 200);
+  assert.equal(replay.eventId, savedEventId);
+  assert.equal(replay.replayed, true);
+  assert.equal((await getRequests()).length, 2);
+  assert.equal(mail.length, previousMailCount);
+  await call(intake, "family", { ...originalDraft, message: "Otro mensaje que no debe reutilizar la clave." }, 409);
+  await call(intake, "family", { ...originalDraft, idempotencyKey: "bad-key" }, 400);
+  assert.equal((await getRequests()).length, 2);
+  const independent = await call(intake, "family", { ...originalDraft, idempotencyKey: randomUUID() }, 200);
+  const anotherFamily = await call(intake, "otherFamily", originalDraft, 200);
+  assert.notEqual(independent.eventId, savedEventId);
+  assert.notEqual(anotherFamily.eventId, savedEventId);
+  assert.equal((await getRequests()).length, 4);
+
+  const concurrentDraft = { ...form, idempotencyKey: randomUUID() };
+  const concurrentMailCount = mail.length;
+  const concurrent = await Promise.all([call(intake, "family", concurrentDraft, 200), call(intake, "family", concurrentDraft, 200)]);
+  assert.equal(concurrent[0].eventId, concurrent[1].eventId);
+  assert.equal(concurrent.filter(value => value.replayed).length, 1);
+  assert.equal((await getRequests()).length, 5);
+  assert.equal(mail.length, concurrentMailCount + 2);
+  console.log("PASS: lost-response retry and concurrent same-intent POST deduplicate; different draft and different family remain independent.");
+  hook.deregister();
+} finally {
+  await db.close();
+}

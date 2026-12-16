@@ -7,10 +7,15 @@ const contactPreferences = new Set(["tenlo", "email", "phone"]);
 
 export async function POST(request: Request) {
   if (!request.headers.get("content-type")?.includes("application/json")) return NextResponse.json({ error: "Formato no válido." }, { status: 415 });
-  const body = (await request.json().catch(() => null)) as { targetId?: unknown; message?: unknown; contactPreference?: unknown; adultConfirmation?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { targetId?: unknown; message?: unknown; contactPreference?: unknown; adultConfirmation?: unknown; idempotencyKey?: unknown } | null;
   const targetId = String(body?.targetId || "").trim();
   const message = String(body?.message || "").trim();
   const contactPreference = String(body?.contactPreference || "tenlo");
+
+  const idempotencyKey = typeof body?.idempotencyKey === "string" ? body.idempotencyKey.toLowerCase() : null;
+  if (body?.idempotencyKey !== undefined && (!idempotencyKey || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(idempotencyKey))) {
+    return NextResponse.json({ error: "El identificador de la solicitud no es válido." }, { status: 400 });
+  }
 
   if (body?.adultConfirmation !== true) return NextResponse.json({ error: "Debes confirmar que eres una persona adulta." }, { status: 400 });
   if (message.length < 10 || message.length > 1500) return NextResponse.json({ error: "El mensaje debe tener entre 10 y 1.500 caracteres." }, { status: 400 });
@@ -27,6 +32,7 @@ export async function POST(request: Request) {
   const eventId = crypto.randomUUID();
   const { error: insertError } = await supabase.from("connection_requests").insert({
     event_id: eventId,
+    ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {}),
     schema_version: "1.0",
     family_id: authData.user.id,
     target_type: "listing",
@@ -38,6 +44,21 @@ export async function POST(request: Request) {
     adult_confirmation: true,
     status: "submitted"
   });
+  if (insertError?.code === "23505" && idempotencyKey) {
+    const { data: existing, error: replayError } = await supabase.from("connection_requests")
+      .select("event_id,target_id,message,contact_preference")
+      .eq("family_id", authData.user.id)
+      .eq("idempotency_key", idempotencyKey)
+      .maybeSingle();
+    if (replayError || !existing) {
+      return NextResponse.json({ error: "No hemos podido confirmar el envío. Revisa Mis solicitudes antes de volver a intentarlo." }, { status: 503 });
+    }
+    if (existing.target_id !== listing.id || existing.message !== message || existing.contact_preference !== contactPreference) {
+      return NextResponse.json({ error: "El identificador ya corresponde a otra solicitud. Revisa Mis solicitudes antes de volver a intentarlo." }, { status: 409 });
+    }
+    // Only the request that performed the insert may send the notifications.
+    return NextResponse.json({ ok: true, eventId: existing.event_id, replayed: true }, { headers: { "Cache-Control": "no-store" } });
+  }
   if (insertError) {
     console.error("No se pudo registrar la solicitud", insertError.code);
     return NextResponse.json({ error: "No hemos podido enviar la solicitud. Inténtalo de nuevo." }, { status: 400 });
