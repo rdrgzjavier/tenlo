@@ -39,12 +39,12 @@ export default async function LocalCategoryPage({ params }: { params: Promise<Pa
   if (!municipality || !category) notFound();
 
   const { listings } = await loadDirectorySnapshot();
-  const results = listings.filter((listing) => listing.municipality === municipality.name && listing.categoryId === category.id);
+  const results = listings.filter((listing) => listing.status === "published" && listing.municipality === municipality.name && listing.categoryId === category.id);
 
   return (
     <div className="section-shell">
       <Breadcrumbs items={[
-        { label: municipality.name, href: `/buscar?municipio=${encodeURIComponent(municipality.name)}` },
+        { label: municipality.name, href: `/zonas/${municipality.slug}` },
         { label: category.name }
       ]} />
       <JsonLd data={{
