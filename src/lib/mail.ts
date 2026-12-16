@@ -8,11 +8,21 @@ export const BRAND = {
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://tenlo.es"
 };
 
+export class MailProviderError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`El servidor de correo devolvió HTTP ${status}.`);
+    this.status = status;
+  }
+}
+
 type Mail = {
   to: string;
   subject: string;
   html: string;
   replyTo?: string;
+  timeoutMs?: number;
 };
 
 export function escapeHtml(value: unknown) {
@@ -65,6 +75,7 @@ export async function sendMail(mail: Mail) {
 
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
+    signal: mail.timeoutMs === undefined ? undefined : AbortSignal.timeout(mail.timeoutMs),
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json"
@@ -73,8 +84,7 @@ export async function sendMail(mail: Mail) {
   });
 
   if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`No se pudo enviar el email: ${error}`);
+    throw new MailProviderError(response.status);
   }
 
   return { sent: true };

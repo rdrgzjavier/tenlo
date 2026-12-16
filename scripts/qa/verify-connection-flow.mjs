@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { readFile, readdir } from "node:fs/promises";
 import { registerHooks } from "node:module";
 import { pathToFileURL } from "node:url";
@@ -12,8 +13,11 @@ const { pgcrypto } = await import(new URL("dist/contrib/pgcrypto.js", packageRoo
 const db = new PGlite({ extensions: { pgcrypto } });
 const mail = [];
 let deliveryFails = false;
+let loseMailResponse = false;
+let pauseProviderMail;
+const contexts = new AsyncLocalStorage();
 let lostResponse = false;
-const callerIds = Object.fromEntries(["family", "otherFamily", "admin", "inactiveAdmin", "provider", "otherProvider"].map((key) => [key, randomUUID()]));
+const callerIds = Object.fromEntries(["family", "otherFamily", "admin", "anotherAdmin", "inactiveAdmin", "provider", "otherProvider"].map((key) => [key, randomUUID()]));
 const address = (role) => `${role.toLowerCase()}@tenlo-test.invalid`;
 const business = randomUUID();
 const listing = { id: "qa-activity", slug: "qa-activity", title: "Actividad ficticia", categoryId: "campamentos", municipality: "Las Rozas" };
@@ -55,7 +59,7 @@ try {
   let actor;
   const query = async (sql, args) => db.transaction(async (tx) => {
     await tx.exec("set local role authenticated");
-    await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [callerIds[actor] || ""]);
+    await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [callerIds[contexts.getStore() ? contexts.getStore().user : actor] || ""]);
     return tx.query(sql, args);
   });
 
@@ -103,7 +107,7 @@ try {
   globalThis.__tenloLocalQa = {
     listings: [listing],
     client: {
-      auth: { getUser: async () => ({ data: { user: actor ? { id: callerIds[actor], email: address(actor) } : null } }) },
+      auth: { getUser: async () => { const user = contexts.getStore()?.user; const active = contexts.getStore() ? user : actor; return { data: { user: active ? { id: callerIds[active], email: address(active) } : null } }; } },
       from,
       rpc: async (name, args) => {
         try {
@@ -132,24 +136,28 @@ try {
 
   process.env.RESEND_API_KEY = "local-non-secret";
   process.env.ADMIN_EMAIL = address("admin");
+  process.env.NEXT_PUBLIC_SITE_URL = "https://preview.tenlo-test.invalid";
   process.env.MAIL_FROM = `Tenlo QA <${address("sender")}>`;
   globalThis.fetch = async (url, opts) => {
     assert.equal(String(url), "https://api.resend.com/emails", "No external fetch is allowed");
     assert.equal(opts.method, "POST");
     const values = JSON.parse(opts.body);
     assert.match(values.to, /@tenlo-test\.invalid$/);
-    if (deliveryFails && values.to === address("provider")) return new Response("fallo simulado", {status:503});
+    if (deliveryFails && values.to === address("provider")) return new Response("fallo simulado", {status:422});
     mail.push(values);
+    if (values.to === address("provider")) {
+      if (pauseProviderMail) await pauseProviderMail();
+      if (loseMailResponse) throw new TypeError("Respuesta perdida tras aceptar");
+    }
     return Response.json({ id: "qa-mail-captured" });
   };
 
   const paths = ["connection-request", "admin/connection-notify", "provider/connection-response", "connection-feedback"];
   const [intake, notify, reply, feedback] = await Promise.all(paths.map((path) => import(new URL(`../../src/app/api/${path}/route.ts`,import.meta.url))));
   const call = async (route, user, json, expected) => {
-    actor = user;
-    const response = await route.POST(new Request("http://local.invalid/api/test", {
+    const response = await contexts.run({ user }, () => route.POST(new Request("http://local.invalid/api/test", {
       method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify(json)
-    }));
+    })));
     const result = await response.json();
     assert.equal(response.status, expected, JSON.stringify(result));
     return result;
@@ -176,12 +184,24 @@ try {
   assert.equal(rows[0].provider_notified_at, null);
   assert.equal(mail.length, 2);
   deliveryFails = false;
-  await call(notify, "admin", {recordId:id}, 200);
+  const enteredMail = Promise.withResolvers();
+  const allowMail = Promise.withResolvers();
+  pauseProviderMail = () => { enteredMail.resolve(); return allowMail.promise; };
+  const winner = call(notify, "admin", {recordId:id}, 200);
+  await Promise.race([enteredMail.promise, winner.then(() => assert.fail("Mail never entered"))]);
+  try {
+    await call(notify, "anotherAdmin", {recordId:id}, 409);
+    assert.equal(mail.length, 3, "The second admin did not call the mail provider");
+  } finally {
+    allowMail.resolve();
+  }
+  await winner;
+  pauseProviderMail = undefined;
   rows = await getRequests();
   assert.equal(rows[0].status, "delivered");
   assert.ok(rows[0].provider_notified_at);
   assert.equal(mail[2].to, address("provider"));
-  assert.match(mail[2].html, /solicitudes-profesionales/);
+  assert.ok(mail[2].html.includes("https://preview.tenlo-test.invalid/solicitudes-profesionales"));
   assert.ok(!mail[2].html.includes(address("family")) && !mail[2].html.includes(form.message));
   await call(notify, "admin", {recordId:id}, 409);
   assert.equal(mail.length, 3);
@@ -248,6 +268,19 @@ try {
   assert.equal((await getRequests()).length, 5);
   assert.equal(mail.length, concurrentMailCount + 2);
   console.log("PASS: lost-response retry and concurrent same-intent POST deduplicate; different draft and different family remain independent.");
+  // A transport error after acceptance must never trigger a repeat notification.
+  const ambiguousId = (await db.query("select id from public.connection_requests where event_id=$1", [anotherFamily.eventId])).rows[0].id;
+  const beforeUncertain = mail.length;
+  loseMailResponse = true;
+  await call(notify, "admin", { recordId: ambiguousId }, 502);
+  loseMailResponse = false;
+  await call(notify, "anotherAdmin", { recordId: ambiguousId }, 409);
+  assert.equal(mail.length, beforeUncertain + 1);
+  const uncertain = (await db.query("select provider_notification_claim, provider_notified_at, status from public.connection_requests where id=$1", [ambiguousId])).rows[0];
+  assert.ok(uncertain.provider_notification_claim);
+  assert.equal(uncertain.provider_notified_at, null);
+  assert.equal(uncertain.status, "submitted");
+  console.log("PASS: concurrent admins generated one email; an accepted but unconfirmed email cannot be sent again.");
   hook.deregister();
 } finally {
   await db.close();
