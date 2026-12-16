@@ -36,7 +36,7 @@ Los enlaces de un solo uso no deben apuntar directamente a `{{ .ConfirmationURL 
 
 Las siete notificaciones de seguridad de Supabase (cambios de contraseña, email, teléfono, métodos de acceso y MFA) permanecen desactivadas. No se activarán hasta revisar su contenido, el volumen esperado y el procedimiento de respuesta ante cambios no reconocidos; mientras estén desactivadas no generan comunicaciones sin personalizar.
 
-La plantilla de referencia para confirmación está en `docs/PLANTILLA-EMAIL-CONFIRMACION.html`. El enlace de los correos con acción usa esta estructura:
+Las seis plantillas fuente, revisables en Git, están en `supabase/templates/`. Consulta el [procedimiento de prueba, publicación y reversión](EMAILS-AUTH-PLANTILLAS.md). El enlace de los correos con acción usa esta estructura:
 
 ```text
 {{ .SiteURL }}/auth/confirmar?token_hash={{ .TokenHash }}&type=<tipo>&next=<ruta-interna>

@@ -1,0 +1,24 @@
+# Copy into an existing local supabase/config.toml; do not push configuration to production.
+[auth.email.template.confirmation]
+subject = "Confirma tu cuenta de Tenlo"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.invite]
+subject = "Tu invitación a Tenlo"
+content_path = "./supabase/templates/invite.html"
+
+[auth.email.template.magic_link]
+subject = "Tu acceso seguro a Tenlo"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.email_change]
+subject = "Confirma tu nuevo email de Tenlo"
+content_path = "./supabase/templates/email_change.html"
+
+[auth.email.template.recovery]
+subject = "Crea una nueva contraseña de Tenlo"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.email.template.reauthentication]
+subject = "Tu código de seguridad de Tenlo"
+content_path = "./supabase/templates/reauthentication.html"

@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
+import { safeAuthNext } from "@/lib/safe-auth-next";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-
-function safeNextPath(value: string | null) {
-  return value?.startsWith("/") && !value.startsWith("//") ? value : "/area-personal";
-}
 
 const supportedEmailOtpTypes = new Set<EmailOtpType>([
   "email",
@@ -26,7 +23,7 @@ export async function GET(request: Request) {
   const code = requestUrl.searchParams.get("code");
   const tokenHash = requestUrl.searchParams.get("token_hash");
   const type = emailOtpType(requestUrl.searchParams.get("type"));
-  const next = safeNextPath(requestUrl.searchParams.get("next"));
+  const next = safeAuthNext(requestUrl.searchParams.get("next"));
 
   if (code || (tokenHash && type)) {
     const supabase = await createSupabaseServerClient();
@@ -49,7 +46,7 @@ export async function POST(request: Request) {
   const formData = await request.formData();
   const tokenHash = formData.get("token_hash");
   const type = emailOtpType(typeof formData.get("type") === "string" ? String(formData.get("type")) : null);
-  const next = safeNextPath(typeof formData.get("next") === "string" ? String(formData.get("next")) : null);
+  const next = safeAuthNext(typeof formData.get("next") === "string" ? String(formData.get("next")) : null);
   const destination = new URL(next, requestUrl.origin);
 
   if (typeof tokenHash !== "string" || !tokenHash || !type) {
