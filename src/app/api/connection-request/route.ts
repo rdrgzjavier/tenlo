@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { loadDirectorySnapshot } from "@/lib/directory-repository";
-import { ADMIN_EMAIL, escapeHtml, rows, sendMail, tenloEmailShell } from "@/lib/mail";
+import { ADMIN_EMAIL, sendMail, tenloActionEmail, tenloEmailLink } from "@/lib/mail";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const contactPreferences = new Set(["tenlo", "email", "phone"]);
@@ -67,30 +67,30 @@ export async function POST(request: Request) {
   const { error: activityError } = await supabase.rpc("record_profile_activity", { next_onboarding_status: null });
   if (activityError) console.error("No se pudo registrar la actividad de la solicitud", activityError.code);
 
-  const { data: profile } = await supabase.from("profiles").select("public_name,display_name,contact_email,phone").eq("id", authData.user.id).maybeSingle();
-  const familyEmail = profile?.contact_email || authData.user.email || null;
-  const adminHtml = tenloEmailShell("Nueva solicitud protegida", rows({
-    Ficha: listing.title,
-    Categoría: listing.categoryId,
-    Municipio: listing.municipality,
-    "Canal preferido": contactPreference,
-    "Nombre de cuenta": profile?.public_name || profile?.display_name,
-    "Email de cuenta": familyEmail,
-    "Teléfono de cuenta": profile?.phone,
-    Mensaje: message
-  }));
+  const adminEmail = tenloActionEmail("Nueva solicitud protegida", [
+    `Se ha registrado una solicitud para ${listing.title} en ${listing.municipality}.`,
+    "Abre la cola privada para consultar el mensaje y gestionar la solicitud. Los datos de la familia no se incluyen en este correo."
+  ], { label: "Abrir cola de solicitudes", url: tenloEmailLink("/admin#solicitudes") });
 
-  let emailSent = false;
-  try {
-    const adminResult = await sendMail({ to: ADMIN_EMAIL, subject: `NUEVA SOLICITUD + ${listing.title}`, html: adminHtml, replyTo: familyEmail || undefined });
-    if (familyEmail) {
-      const userHtml = tenloEmailShell("Solicitud recibida", `<p style="margin:0 0 14px;line-height:1.6">Hemos registrado tu solicitud para <strong>${escapeHtml(listing.title)}</strong>.</p><p style="margin:0;line-height:1.6">Puedes seguir su estado y consultar la respuesta desde <a href="https://tenlo.es/solicitudes">Mis solicitudes</a>. Nuestro objetivo durante el piloto es responder u ofrecer una alternativa en un máximo de 48 horas.</p>`);
-      await sendMail({ to: familyEmail, subject: "Hemos recibido tu solicitud en Tenlo", html: userHtml });
+  async function sendReceipt(mail: Parameters<typeof sendMail>[0], target: "admin" | "family") {
+    try {
+      return (await sendMail({ ...mail, timeoutMs: 8_000 })).sent;
+    } catch {
+      console.error("Solicitud guardada; no se pudo confirmar un aviso", target, eventId);
+      return false;
     }
-    emailSent = adminResult.sent;
-  } catch (mailError) {
-    console.error("Solicitud guardada, pero no se pudo enviar el aviso", mailError);
   }
+
+  const { data: profile } = await supabase.from("profiles").select("contact_email").eq("id", authData.user.id).maybeSingle();
+  const familyEmail = profile?.contact_email || authData.user.email;
+  const receipt = tenloActionEmail("Solicitud recibida", [
+    `Hemos registrado tu solicitud para ${listing.title}.`,
+    "Puedes seguir su estado y consultar la respuesta desde Mis solicitudes. Recibir este correo no significa que el proveedor ya la haya visto."
+  ], { label: "Ver mis solicitudes", url: tenloEmailLink("/solicitudes") });
+  const [emailSent] = await Promise.all([
+    sendReceipt({ to: ADMIN_EMAIL, subject: "Nueva solicitud protegida en Tenlo", ...adminEmail }, "admin"),
+    familyEmail ? sendReceipt({ to: familyEmail, subject: "Hemos recibido tu solicitud en Tenlo", ...receipt }, "family") : Promise.resolve(false),
+  ]);
 
   return NextResponse.json({ ok: true, eventId, emailSent }, { headers: { "Cache-Control": "no-store" } });
 }

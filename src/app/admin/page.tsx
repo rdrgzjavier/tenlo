@@ -295,7 +295,7 @@ export default async function AdminPage() {
           )) : <p className="text-sm text-muted">No hay reclamaciones.</p>}
         </QueueSection>
 
-        <QueueSection title="Solicitudes" count={requests.length} Icon={ClipboardCheck}>
+        <div id="solicitudes" className="scroll-mt-24"><QueueSection title="Solicitudes" count={requests.length} Icon={ClipboardCheck}>
           {requests.length ? requests.map((request) => (
             <article key={request.id} className="rounded-2xl border border-line bg-soft p-4 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-ink">Solicitud para {request.target_id ?? "una opción sin identificar"}</strong><span className="chip">{moderationStatusLabel(request.status)}</span></div>
@@ -311,7 +311,7 @@ export default async function AdminPage() {
               <ConnectionWorkflow recordId={request.id} currentStatus={request.status} providerNotifiedAt={request.provider_notified_at} providerRemindedAt={request.provider_reminded_at} responseSummary={request.provider_response_summary} alternativeSummary={request.alternative_summary} />
             </article>
           )) : <p className="text-sm text-muted">No hay solicitudes.</p>}
-        </QueueSection>
+        </QueueSection></div>
 
         <QueueSection title="Altas profesionales" count={businessProfiles.length} Icon={FileCheck2}>
           <p className="rounded-2xl border border-line bg-white p-4 text-sm leading-6 text-slatecopy">Revisa la identidad profesional, la descripción, la zona y las evidencias declaradas. Aprobar la ficha no eleva por sí solo su nivel de confianza ni crea servicios públicos.</p>
