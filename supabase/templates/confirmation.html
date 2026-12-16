@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Confirma tu cuenta de Tenlo</title></head>
+<body style="margin:0;background:#F6F4F1;color:#171717;font-family:Arial,Helvetica,sans-serif">
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all">Confirma tu correo para terminar de crear tu cuenta y acceder a Tenlo.</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#F6F4F1">
+    <tr><td align="center" style="padding:24px 12px">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background:#fff;border:1px solid #E7E2DC;border-radius:20px">
+        <tr><td align="center" style="padding:24px 20px 20px;border-bottom:1px solid #EEEAE5">
+          <img src="{{ .SiteURL }}/brand/tenlo-isotipo-192.png" width="56" height="56" alt="" style="display:block;margin:0 auto 10px;border:0">
+          <div style="font-size:26px;line-height:32px;font-weight:800;color:#5325E0">Tenlo</div>
+          <div style="margin-top:5px;font-size:14px;line-height:21px;color:#53535B">Servicios y recursos para familias</div>
+        </td></tr>
+        <tr><td style="padding:24px 20px">
+          <h1 style="margin:0 0 14px;font-size:25px;line-height:32px;color:#171717">Confirma tu cuenta</h1>
+          <p style="margin:0 0 18px;font-size:16px;line-height:25px;color:#41414A">Confirma tu correo para terminar de crear tu cuenta y acceder a Tenlo.</p>
+          <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-bottom:18px"><tr>
+            <td bgcolor="#5325E0" style="background:#5325E0;border-radius:12px">
+              <a href="{{ .SiteURL }}/auth/confirmar?token_hash={{ .TokenHash }}&amp;type=email&amp;next=/area-personal" style="display:inline-block;padding:14px 20px;color:#fff;text-decoration:none;font-size:16px;line-height:20px;font-weight:700;border-radius:12px">Confirmar mi email</a>
+            </td></tr></table>
+          <p style="margin:0 0 12px;font-size:14px;line-height:22px;color:#53535B">No se aplicará ningún cambio hasta que confirmes la acción en Tenlo.</p>
+          <p style="margin:0 0 16px;font-size:14px;line-height:22px;color:#53535B">Si no se abre el botón, usa <a href="{{ .SiteURL }}/auth/confirmar?token_hash={{ .TokenHash }}&amp;type=email&amp;next=/area-personal" style="color:#5325E0;text-decoration:underline">este enlace alternativo</a>. No lo compartas.</p>
+          <p style="margin:0;font-size:14px;line-height:22px;color:#53535B">Si no has creado esta cuenta, puedes ignorar este mensaje.</p>
+        </td></tr>
+        <tr><td align="center" style="padding:19px 20px;background:#F2EFFF;border-radius:0 0 20px 20px;color:#53535B;font-size:13px;line-height:20px">
+          Tenlo · Servicios y recursos para familias<br>
+          <a href="{{ .SiteURL }}" style="color:#5325E0;text-decoration:underline;font-weight:700">Visitar Tenlo</a>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

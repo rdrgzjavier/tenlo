@@ -1,10 +1,12 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { safeAuthNext } from "@/lib/safe-auth-next";
 
 export const metadata: Metadata = {
   title: "Confirmar acceso | Tenlo",
   description: "Confirma la acción solicitada para tu cuenta de Tenlo.",
+  referrer: "no-referrer",
   robots: { index: false, follow: false }
 };
 
@@ -66,10 +68,6 @@ function safeType(value: string | undefined) {
   return value && supportedTypes.has(value as EmailOtpType) ? value as EmailOtpType : null;
 }
 
-function safeNext(value: string | undefined, fallback: string) {
-  return value?.startsWith("/") && !value.startsWith("//") ? value : fallback;
-}
-
 export default async function ConfirmAuthActionPage({
   searchParams
 }: {
@@ -93,7 +91,7 @@ export default async function ConfirmAuthActionPage({
           <form action="/auth/callback" method="post" className="mt-6">
             <input type="hidden" name="token_hash" value={params.token_hash} />
             <input type="hidden" name="type" value={type} />
-            <input type="hidden" name="next" value={safeNext(params.next, content.next)} />
+            <input type="hidden" name="next" value={safeAuthNext(params.next, content.next)} />
             <button type="submit" className="btn-primary w-full justify-center sm:w-fit">
               {content.action}
             </button>
