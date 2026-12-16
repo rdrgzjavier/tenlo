@@ -5,7 +5,7 @@ const origin = "https://tenlo.test";
 let seen = [];
 globalThis.authQa = {
   verifyOtp: async (params) => { seen.push(params); return { error: params.token_hash === "synthetic-caducado" }; },
-  exchangeCodeForSession: async (code) => { seen.push({code}); return { error: false }; }
+  exchangeCodeForSession: async (code) => { seen.push({code}); return { error: code === "synthetic-expired-oauth" }; }
 };
 const stub = (source) => ({ url: `data:text/javascript,${encodeURIComponent(source)}`, shortCircuit: true });
 const hook = registerHooks({ resolve(specifier, context, next) {
@@ -45,6 +45,18 @@ try {
   const oauth=await GET(new Request(origin+"/auth/callback?code=synthetic-code&next=/area-personal"));
   assert.equal(oauth.headers.get("location"),origin+"/area-personal");
   assert.deepEqual(seen.at(-1),{code:"synthetic-code"});
+  for (const search of [
+    "code=synthetic-expired-oauth&next=%2Fmis-solicitudes",
+    "error=access_denied&error_description=not-for-display&next=%2Fmis-solicitudes"
+  ]) {
+    const response = await GET(new Request(origin + "/auth/callback?" + search));
+    assert.equal(response.status, 307);
+    const redirect = new URL(response.headers.get("location"));
+    assert.equal(redirect.pathname, "/login");
+    assert.deepEqual([...redirect.searchParams], [["next", "/mis-solicitudes"], ["error", "oauth_failed"]]);
+  }
+  const login = await readFile(new URL("../../src/components/LoginRegistration.tsx", import.meta.url), "utf8");
+  assert.match(login, /role="alert">No se ha completado el acceso con Google/);
   const {safeAuthNext}=await import("../../src/lib/safe-auth-next.ts");
   assert.equal(safeAuthNext("https://elsewhere.invalid"),"/area-personal");
   assert.equal(safeAuthNext("/mis-solicitudes?tab=abiertas"),"/mis-solicitudes?tab=abiertas");
