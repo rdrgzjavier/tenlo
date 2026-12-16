@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { pushTrackingEvent } from "@/lib/analytics";
 import { submitContactRequest } from "@/lib/submit-contact-request";
 
@@ -15,17 +15,27 @@ type ContactRequestFormProps = {
 export default function ContactRequestForm({ targetId, title, categoryId, municipality }: ContactRequestFormProps) {
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "login" | "error">("idle");
   const [error, setError] = useState("");
+  const draftAttempt = useRef<{ payload: string; key: string } | null>(null);
+
+  const inFlight = useRef(false);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (inFlight.current) return;
     setError("");
-
-    setStatus("sending");
     const form = event.currentTarget;
     const formData = new FormData(form);
     const message = String(formData.get("message") || "").trim();
     const contactPreference = String(formData.get("contactPreference") || "tenlo");
-    const result = await submitContactRequest({ targetId, message, contactPreference, adultConfirmation: formData.get("adultConfirmation") === "on" });
+    const input = { targetId, message, contactPreference, adultConfirmation: formData.get("adultConfirmation") === "on" };
+    const payload = JSON.stringify(input);
+    if (draftAttempt.current?.payload !== payload) {
+      draftAttempt.current = { payload, key: crypto.randomUUID() };
+    }
+    inFlight.current = true;
+    setStatus("sending");
+    const result = await submitContactRequest({ ...input, idempotencyKey: draftAttempt.current.key })
+      .finally(() => { inFlight.current = false; });
     if (result.status === "login") {
       setStatus("login");
       return;
@@ -39,6 +49,7 @@ export default function ContactRequestForm({ targetId, title, categoryId, munici
 
     pushTrackingEvent("contact_form_completed", { event_id: result.eventId, item: targetId, type: "listing", category: categoryId, municipality });
     pushTrackingEvent("request_created", { event_id: result.eventId, item: targetId, type: "listing", category: categoryId, municipality });
+    draftAttempt.current = null;
     form.reset();
     setStatus("sent");
   }
