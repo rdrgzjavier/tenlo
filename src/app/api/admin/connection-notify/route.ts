@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { ADMIN_EMAIL, escapeHtml, sendMail, tenloEmailShell } from "@/lib/mail";
+import { ADMIN_EMAIL, BRAND, MailProviderError, escapeHtml, sendMail, tenloEmailShell } from "@/lib/mail";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
 
   const { data: connectionRequest, error: requestError } = await supabase
     .from("connection_requests")
-    .select("provider_id,target_id,category_id,municipality,status,provider_notified_at")
+    .select("provider_id,target_id,category_id,municipality,status,provider_notified_at,provider_notification_claim")
     .eq("id", recordId)
     .maybeSingle();
   if (requestError) {
@@ -43,6 +44,10 @@ export async function POST(request: Request) {
   }
   if (connectionRequest.provider_notified_at) {
     return NextResponse.json({ error: "El proveedor ya fue avisado de esta solicitud." }, { status: 409 });
+  }
+
+  if (connectionRequest.provider_notification_claim) {
+    return NextResponse.json({ error: "Ya hay un envío en curso o pendiente de verificar. No se ha reenviado el aviso." }, { status: 409 });
   }
 
   const { data: businessProfile, error: businessError } = await supabase
@@ -71,28 +76,75 @@ export async function POST(request: Request) {
 
   const html = tenloEmailShell(
     "Tienes una nueva solicitud en Tenlo",
-    `<p style="margin:0 0 14px;line-height:1.6">Una familia ha enviado una solicitud a <strong>${escapeHtml(businessProfile.business_name)}</strong>.</p><p style="margin:0 0 14px;line-height:1.6">Puedes consultar la necesidad y responder desde tu bandeja privada. Tenlo no mostrará en ella la identidad, el email ni el teléfono de la familia.</p><p style="margin:20px 0"><a href="https://tenlo.es/solicitudes-profesionales" style="display:inline-block;border-radius:10px;background:#5B46FF;color:#fff;padding:12px 18px;font-weight:700;text-decoration:none">Revisar solicitud</a></p><p style="margin:0;color:#475569;font-size:14px;line-height:1.6">Categoría: ${escapeHtml(connectionRequest.category_id || "No indicada")} · Zona: ${escapeHtml(connectionRequest.municipality || "No indicada")}</p>`
+    `<p style="margin:0 0 14px;line-height:1.6">Una familia ha enviado una solicitud a <strong>${escapeHtml(businessProfile.business_name)}</strong>.</p><p style="margin:0 0 14px;line-height:1.6">Puedes consultar la necesidad y responder desde tu bandeja privada. Tenlo no mostrará en ella la identidad, el email ni el teléfono de la familia.</p><p style="margin:20px 0"><a href="${escapeHtml(BRAND.siteUrl.replace(/\/$/, ""))}/solicitudes-profesionales" style="display:inline-block;border-radius:10px;background:#5B46FF;color:#fff;padding:12px 18px;font-weight:700;text-decoration:none">Revisar solicitud</a></p><p style="margin:0;color:#475569;font-size:14px;line-height:1.6">Categoría: ${escapeHtml(connectionRequest.category_id || "No indicada")} · Zona: ${escapeHtml(connectionRequest.municipality || "No indicada")}</p>`
   );
+
+  // The conditional UPDATE is atomic. Only the winner contacts the mail provider.
+  const claim = randomUUID();
+  const { data: claimed, error: claimError } = await supabase
+    .from("connection_requests")
+    .update({ provider_notification_claim: claim })
+    .eq("id", recordId)
+    .eq("provider_id", connectionRequest.provider_id)
+    .eq("status", connectionRequest.status)
+    .is("provider_notified_at", null)
+    .is("provider_notification_claim", null)
+    .select("id")
+    .maybeSingle();
+  if (claimError) {
+    console.error("No se pudo reservar el aviso al proveedor", claimError);
+    return NextResponse.json({ error: "No hemos podido reservar el envío. No se ha enviado el aviso." }, { status: 500 });
+  }
+  if (!claimed) {
+    return NextResponse.json({ error: "La solicitud cambió o ya hay un envío en curso. No se ha reenviado el aviso." }, { status: 409 });
+  }
+
+  async function releaseRejectedClaim() {
+    const { data, error } = await supabase.from("connection_requests")
+      .update({ provider_notification_claim: null })
+      .eq("id", recordId)
+      .eq("provider_notification_claim", claim)
+      .is("provider_notified_at", null)
+      .select("id")
+      .maybeSingle();
+    if (error || !data) console.error("No se pudo liberar una reserva de aviso rechazada", error);
+    return !error && Boolean(data);
+  }
 
   try {
     const result = await sendMail({
       to: recipient,
       subject: `Nueva solicitud para ${businessProfile.business_name}`,
       html,
-      replyTo: ADMIN_EMAIL
+      replyTo: ADMIN_EMAIL,
+      timeoutMs: 10_000
     });
-    if (!result.sent) return NextResponse.json({ error: "No se ha enviado el email porque el proveedor de correo no está configurado." }, { status: 503 });
+    if (!result.sent) {
+      const released = await releaseRejectedClaim();
+      return NextResponse.json({ error: released
+        ? "No se ha enviado el email porque el proveedor de correo no está configurado."
+        : "No se ha enviado el email. La reserva necesita revisión antes de reintentar." }, { status: 503 });
+    }
   } catch (error) {
-    console.error("No se pudo avisar al proveedor", error);
-    return NextResponse.json({ error: "No hemos podido enviar el aviso al proveedor." }, { status: 502 });
+    // Whitelist explicit API rejections. Never assume a network error, request timeout
+    // or 5xx means the provider did not accept the message.
+    const rejected = error instanceof MailProviderError && [400, 401, 403, 404, 405, 413, 415, 422, 429].includes(error.status);
+    const released = rejected && await releaseRejectedClaim();
+    console.error("No se pudo confirmar el aviso al proveedor", error instanceof MailProviderError ? error.status : "transporte incierto");
+    return NextResponse.json({ error: released
+      ? "El proveedor de correo rechazó el envío. Puedes reintentarlo."
+      : "No se pudo confirmar el envío. No reintentes hasta comprobar el correo; el aviso está bloqueado para evitar duplicados." }, { status: 502 });
   }
 
   const now = new Date().toISOString();
   const nextStatus = connectionRequest.status === "submitted" ? "delivered" : connectionRequest.status;
   const { data: updatedRequest, error: updateError } = await supabase
     .from("connection_requests")
-    .update({ provider_notified_at: now, status: nextStatus, last_family_update_at: now })
+    .update({ provider_notified_at: now, status: nextStatus, last_family_update_at: now, provider_notification_claim: null })
     .eq("id", recordId)
+    .eq("provider_id", connectionRequest.provider_id)
+    .eq("status", connectionRequest.status)
+    .eq("provider_notification_claim", claim)
     .is("provider_notified_at", null)
     .select("id")
     .maybeSingle();
