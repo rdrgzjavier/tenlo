@@ -135,3 +135,21 @@ const contactRequestForm = await read("src/components/ContactRequestForm.tsx");
 assert.match(contactRequestForm, /if \(result\.status === "error"\)\s*\{\s*setStatus\("error"\);\s*setError\(result\.error\);/);
 assert.match(contactRequestForm, /role="alert".*href="\/solicitudes"/);
 console.log("OK La solicitud familiar recupera el formulario ante fallos de red o respuesta y no reintenta automáticamente.");
+
+const { schoolListingCanonical } = await import("../src/lib/school-canonical.ts");
+const auditedSchools = [
+  "st-michaels-school-boadilla",
+  "colegio-monte-tabor-pozuelo",
+  "colegio-everest-pozuelo"
+];
+for (const slug of auditedSchools) {
+  const center = { id: `center-${slug}`, slug };
+  const proxy = { id: `ficha-${center.id}`, centerId: center.id, slug, userId: "tenlo", categoryId: "centros", publicationType: "centro", status: "published" };
+  assert.equal(schoolListingCanonical(proxy, [center]), `/centros/${slug}`);
+  assert.equal(schoolListingCanonical(proxy, []), undefined);
+  assert.equal(schoolListingCanonical(proxy, [{ ...center, id: "another-school" }]), undefined);
+  assert.equal(schoolListingCanonical({ ...proxy, publicationType: "proveedor" }, [center]), undefined);
+  assert.equal(schoolListingCanonical({ ...proxy, status: "draft" }, [center]), undefined);
+  assert.equal(schoolListingCanonical({ ...proxy, slug: "unrelated-school" }, [center]), undefined);
+}
+console.log("OK Canonicaliza solo las tres copias auditadas y exige su centro equivalente.");

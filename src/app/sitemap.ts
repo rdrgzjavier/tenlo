@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { loadDirectorySnapshot } from "@/lib/directory-repository";
 import { categories, municipalities } from "@/lib/mock-data";
 import { siteConfig } from "@/lib/site";
+import { schoolListingCanonical } from "@/lib/school-canonical";
 import type { Listing } from "@/lib/types";
 
 const baseUrl = siteConfig.currentDomain;
@@ -31,7 +32,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const centerRoutes = centers.map((center) => `/centros/${center.slug}`);
   const serviceRoutes = providers.map((provider) => `/servicios/${provider.id}`);
   const listingRoutes = listings
-    .filter((listing) => listing.status === "published")
+    .filter((listing) => listing.status === "published" && !schoolListingCanonical(listing, centers))
     .map((listing) => `/anuncios/${listing.slug}`);
   const routes = Array.from(new Set([
     ...staticRoutes,
