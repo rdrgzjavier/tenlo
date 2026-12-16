@@ -18,6 +18,13 @@ function emailOtpType(value: string | null): EmailOtpType | null {
     : null;
 }
 
+function invalidEmailLink(origin: string, type: EmailOtpType | null, status: 303 | 307) {
+  const page = new URL("/auth/confirmar", origin);
+  page.searchParams.set("error", "invalid_link");
+  if (type) page.searchParams.set("type", type);
+  return NextResponse.redirect(page, status);
+}
+
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
@@ -32,6 +39,7 @@ export async function GET(request: Request) {
       : await supabase.auth.verifyOtp({ token_hash: tokenHash!, type: type! });
 
     if (error) {
+      if (!code && type) return invalidEmailLink(requestUrl.origin, type, 307);
       const destination = new URL(next, requestUrl.origin);
       destination.searchParams.set("error", "invalid_link");
       return NextResponse.redirect(destination);
@@ -50,13 +58,12 @@ export async function POST(request: Request) {
   const destination = new URL(next, requestUrl.origin);
 
   if (typeof tokenHash !== "string" || !tokenHash || !type) {
-    destination.searchParams.set("error", "invalid_link");
-    return NextResponse.redirect(destination, 303);
+    return invalidEmailLink(requestUrl.origin, type, 303);
   }
 
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
 
-  if (error) destination.searchParams.set("error", "invalid_link");
+  if (error) return invalidEmailLink(requestUrl.origin, type, 303);
   return NextResponse.redirect(destination, 303);
 }

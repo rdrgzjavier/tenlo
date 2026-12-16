@@ -30,10 +30,17 @@ try {
     assert.deepEqual(seen.at(-1),{token_hash:"synthetic-fresh",type});
   }
   const expired=await post({type:"recovery",next:"/restablecer-contrasena",token_hash:"synthetic-caducado"});
-  assert.equal(expired.headers.get("location"),origin+"/restablecer-contrasena?error=invalid_link");
+  assert.equal(expired.headers.get("location"),origin+"/auth/confirmar?error=invalid_link&type=recovery");
+  const reused=await post({type:"email",next:"/area-personal",token_hash:"synthetic-caducado"});
+  assert.equal(reused.headers.get("location"),origin+"/auth/confirmar?error=invalid_link&type=email");
+  const legacy=await GET(new Request(origin+"/auth/callback?token_hash=synthetic-caducado&type=invite&next=/completar-invitacion"));
+  assert.equal(legacy.headers.get("location"),origin+"/auth/confirmar?error=invalid_link&type=invite");
+  assert.doesNotMatch(reused.headers.get("location"),/token_hash/);
+  assert.match(page,/El enlace no es válido, ha caducado o ya se ha utilizado/);
+  assert.match(page,/type === "recovery" \? "\/recuperar-contrasena" : type === "invite" \? "\/contacto" : "\/login"/);
   const before=seen.length;
   const invalid=await post({next:"/area-personal",type:"unknown",token_hash:"synthetic-fresh"});
-  assert.equal(invalid.headers.get("location"),origin+"/area-personal?error=invalid_link");
+  assert.equal(invalid.headers.get("location"),origin+"/auth/confirmar?error=invalid_link");
   assert.equal(seen.length,before);
   const oauth=await GET(new Request(origin+"/auth/callback?code=synthetic-code&next=/area-personal"));
   assert.equal(oauth.headers.get("location"),origin+"/area-personal");
