@@ -27,12 +27,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "No hemos podido registrar la solicitud de baja." }, { status: 400 });
   }
 
-  try {
-    await sendMail({ to: ADMIN_EMAIL, subject: "SOLICITUD DE BAJA DE CUENTA", html: tenloEmailShell("Solicitud de baja de cuenta", rows({ Cuenta: displayName, Email: email, "Referencia interna": deletionRequest.id, "Fecha de solicitud": new Date().toISOString() })) });
-    if (email) await sendMail({ to: email, subject: "Solicitud de baja recibida en Tenlo", html: tenloEmailShell("Solicitud de baja recibida", `<p style="margin:0 0 14px;line-height:1.6">Hemos recibido tu solicitud de baja.</p><p style="margin:0;line-height:1.6">La revisaremos antes de eliminar o anonimizar los datos asociados y te comunicaremos la finalización por email.</p>`) });
-  } catch (mailError) {
-    console.error("Solicitud de baja guardada, pero no se pudo enviar el aviso", mailError);
-  }
+  const notifications = [
+    { type: "admin", to: ADMIN_EMAIL, subject: "SOLICITUD DE BAJA DE CUENTA", html: tenloEmailShell("Solicitud de baja de cuenta", rows({ Cuenta: displayName, Email: email, "Referencia interna": deletionRequest.id, "Fecha de solicitud": new Date().toISOString() })) },
+    ...(email ? [{ type: "family", to: email, subject: "Solicitud de baja recibida en Tenlo", html: tenloEmailShell("Solicitud de baja recibida", `<p style="margin:0 0 14px;line-height:1.6">Hemos recibido tu solicitud de baja.</p><p style="margin:0;">La revisaremos antes de eliminar o anonimizar los datos asociados y te comunicaremos la finalización por email.</p>`) }] : [])
+  ];
+  const deliveries = await Promise.allSettled(notifications.map(async ({ to, subject, html }) => sendMail({ to, subject, html, timeoutMs: 8_000 })));
+  deliveries.forEach((result, index) => {
+    if (result.status === "rejected" || !result.value.sent) {
+      console.error("Solicitud de baja guardada, pero no se pudo enviar un aviso", notifications[index].type, deletionRequest.id);
+    }
+  });
 
   return NextResponse.json({ ok: true, alreadyRequested: false }, { headers: { "Cache-Control": "no-store" } });
 }
