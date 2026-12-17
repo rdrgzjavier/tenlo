@@ -1,5 +1,6 @@
 "use client";
 
+import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
@@ -11,6 +12,8 @@ export default function PasswordResetForm() {
   const invalidLink = Boolean(searchParams.get("error"));
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState(false);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">(searchParams.get("error") ? "error" : "idle");
   const [error, setError] = useState(searchParams.get("error") ? "El enlace no es válido o ha caducado. Solicita uno nuevo." : "");
 
@@ -79,14 +82,24 @@ export default function PasswordResetForm() {
           </div>
         ) : (
           <form className="mt-6 grid gap-4" onSubmit={handleSubmit}>
-            <label className="field-label" htmlFor="new-password">
-              Nueva contraseña
-              <input id="new-password" type="password" required minLength={8} autoComplete="new-password" className="field font-normal placeholder:text-muted" placeholder="Mínimo 8 caracteres" value={password} onChange={(event) => setPassword(event.target.value)} />
-            </label>
-            <label className="field-label" htmlFor="new-password-confirmation">
-              Confirmar nueva contraseña
-              <input id="new-password-confirmation" type="password" required minLength={8} autoComplete="new-password" className="field font-normal placeholder:text-muted" placeholder="Repite la contraseña" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
-            </label>
+            <div className="field-label">
+              <label htmlFor="new-password">Nueva contraseña</label>
+              <div className="relative">
+                <input id="new-password" type={showPassword ? "text" : "password"} required minLength={8} autoComplete="new-password" className="field pr-14 font-normal placeholder:text-muted" placeholder="Mínimo 8 caracteres" value={password} onChange={(event) => setPassword(event.target.value)} />
+                <button type="button" className="absolute inset-y-0 right-1 my-auto inline-flex h-11 w-11 items-center justify-center rounded-xl text-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" aria-label="Mostrar nueva contraseña" aria-controls="new-password" aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>
+                  {showPassword ? <EyeOff size={20} aria-hidden /> : <Eye size={20} aria-hidden />}
+                </button>
+              </div>
+            </div>
+            <div className="field-label">
+              <label htmlFor="new-password-confirmation">Confirmar nueva contraseña</label>
+              <div className="relative">
+                <input id="new-password-confirmation" type={showConfirmation ? "text" : "password"} required minLength={8} autoComplete="new-password" className="field pr-14 font-normal placeholder:text-muted" placeholder="Repite la contraseña" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
+                <button type="button" className="absolute inset-y-0 right-1 my-auto inline-flex h-11 w-11 items-center justify-center rounded-xl text-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" aria-label="Mostrar confirmación de contraseña" aria-controls="new-password-confirmation" aria-pressed={showConfirmation} onClick={() => setShowConfirmation((visible) => !visible)}>
+                  {showConfirmation ? <EyeOff size={20} aria-hidden /> : <Eye size={20} aria-hidden />}
+                </button>
+              </div>
+            </div>
             {error ? <p className="rounded-xl border border-coral/30 bg-coral/10 p-3 text-sm font-semibold text-coral" role="alert">{error}</p> : null}
             <button className="btn-primary w-full justify-center sm:w-fit" type="submit" disabled={status === "saving"}>{status === "saving" ? "Actualizando..." : "Guardar contraseña"}</button>
           </form>

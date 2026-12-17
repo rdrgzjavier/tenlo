@@ -54,6 +54,7 @@ const checks = [
   [passwordRecovery.includes("captchaToken: captchaToken"), "La recuperación debe enviar el token CAPTCHA cuando esté configurado."],
   [turnstileChallenge.includes("NEXT_PUBLIC_TURNSTILE_SITE_KEY") && turnstileChallenge.includes("challenges.cloudflare.com/turnstile"), "Turnstile debe permanecer opcional y usar el servicio oficial."],
   [(passwordReset.match(/autoComplete="new-password"/g) || []).length >= 2, "El restablecimiento debe identificar ambos campos de contraseña nueva."],
+  [passwordReset.includes('type={showPassword ? "text" : "password"}') && passwordReset.includes('type={showConfirmation ? "text" : "password"}') && passwordReset.includes('aria-controls="new-password" aria-pressed={showPassword}') && passwordReset.includes('aria-controls="new-password-confirmation" aria-pressed={showConfirmation}'), "El restablecimiento permite mostrar cada contraseña por separado, con controles accesibles."],
   [accountSettings.includes('autoComplete="current-password"'), "El área personal debe identificar la contraseña actual."],
   [(accountSettings.match(/autoComplete="new-password"/g) || []).length >= 2, "El área personal debe identificar ambos campos de contraseña nueva."],
   [accountSettings.includes("passwordAccessEnabled ?") && accountSettings.includes("Esta cuenta no utiliza una contraseña de Tenlo") && accountSettings.includes("Continuar con Google"), "Las cuentas OAuth no deben mostrar un cambio de contraseña imposible."],
