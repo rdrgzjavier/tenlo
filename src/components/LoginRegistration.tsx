@@ -178,6 +178,7 @@ export default function LoginRegistration() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTo = nextPath(searchParams.get("next"));
+  const oauthFailed = searchParams.get("error") === "oauth_failed";
   const supabase = createSupabaseBrowserClient();
 
   const [userType, setUserType] = useState<UserTypeId>("familia");
@@ -588,6 +589,7 @@ export default function LoginRegistration() {
             </button> : null}
           </div>
 
+          {oauthFailed && !error ? <p className="mt-4 rounded-xl border border-coral/30 bg-coral/10 p-3 text-sm font-semibold text-coral" role="alert">No se ha completado el acceso con Google. Puedes intentarlo de nuevo o entrar con tu correo.</p> : null}
           {error ? <p className="mt-4 rounded-xl border border-coral/30 bg-coral/10 p-3 text-sm font-semibold text-coral" role="alert">{error}</p> : null}
           <form className="mt-6 grid gap-5" onSubmit={handleRegister}>
             <div className="pointer-events-none absolute -left-[10000px] h-px w-px overflow-hidden" aria-hidden="true">

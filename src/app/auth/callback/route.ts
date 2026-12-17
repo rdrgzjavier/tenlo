@@ -25,12 +25,23 @@ function invalidEmailLink(origin: string, type: EmailOtpType | null, status: 303
   return NextResponse.redirect(page, status);
 }
 
+function failedOAuth(origin: string, next: string) {
+  const page = new URL("/login", origin);
+  page.searchParams.set("next", next);
+  page.searchParams.set("error", "oauth_failed");
+  return NextResponse.redirect(page);
+}
+
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
   const tokenHash = requestUrl.searchParams.get("token_hash");
   const type = emailOtpType(requestUrl.searchParams.get("type"));
   const next = safeAuthNext(requestUrl.searchParams.get("next"));
+
+  if (!code && !tokenHash && (requestUrl.searchParams.has("error") || requestUrl.searchParams.has("error_code"))) {
+    return failedOAuth(requestUrl.origin, next);
+  }
 
   if (code || (tokenHash && type)) {
     const supabase = await createSupabaseServerClient();
@@ -40,9 +51,7 @@ export async function GET(request: Request) {
 
     if (error) {
       if (!code && type) return invalidEmailLink(requestUrl.origin, type, 307);
-      const destination = new URL(next, requestUrl.origin);
-      destination.searchParams.set("error", "invalid_link");
-      return NextResponse.redirect(destination);
+      return failedOAuth(requestUrl.origin, next);
     }
   }
 
