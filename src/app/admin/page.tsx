@@ -195,7 +195,7 @@ export default async function AdminPage() {
     : null;
 
   return (
-    <main className="section-shell">
+    <div className="section-shell">
       <p className="label">Acceso restringido</p>
       <h1 className="page-title">Operación del piloto</h1>
       <div className="flex flex-col items-start gap-4 md:flex-row md:items-end md:justify-between">
@@ -489,6 +489,6 @@ export default async function AdminPage() {
           )) : <p className="text-sm text-muted">Todavía no se ha registrado ninguna exportación.</p>}
         </div>
       </section>
-    </main>
+    </div>
   );
 }

@@ -356,7 +356,7 @@ export default async function AdminDemandPage({ searchParams }: { searchParams: 
     .slice(0, 8);
 
   return (
-    <main className="section-shell">
+    <div className="section-shell">
       <Link href="/admin" className="inline-flex min-h-11 items-center gap-2 font-bold text-ink underline"><ArrowLeft size={18} aria-hidden />Volver a operación</Link>
       <p className="label mt-6">Informe interno</p>
       <h1 className="page-title">Demanda del piloto</h1>
@@ -435,6 +435,6 @@ export default async function AdminDemandPage({ searchParams }: { searchParams: 
         <div className="flex items-start gap-3"><SearchX size={22} className="mt-1 shrink-0 text-ink" aria-hidden /><div><h2 className="subsection-title text-ink">Cómo tomar decisiones</h2><p className="mt-2 text-sm leading-6 text-muted">Prioriza combinaciones con recurrencia y alta falta de oferta. Una búsqueda aislada no justifica captar un proveedor. Contrasta término, municipio y categoría antes de crear o enriquecer fichas.</p></div></div>
         <p className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-ink"><MapPin size={17} aria-hidden />Los datos reflejan búsquedas registradas, no población ni demanda total del mercado.</p>
       </section>
-    </main>
+    </div>
   );
 }

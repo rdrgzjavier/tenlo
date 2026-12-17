@@ -50,7 +50,7 @@ export default async function FeedbackReviewPage({ params }: { params: Promise<{
   const targetHref = feedbackTargetHref(item.context, item.item_id);
 
   return (
-    <main className="section-shell max-w-4xl">
+    <div className="section-shell max-w-4xl">
       <Link href="/admin" className="inline-flex min-h-11 items-center gap-2 font-bold text-ink">
         <ArrowLeft size={18} aria-hidden /> Volver a operación
       </Link>
@@ -104,6 +104,6 @@ export default async function FeedbackReviewPage({ params }: { params: Promise<{
           </dl>
         </details>
       </section>
-    </main>
+    </div>
   );
 }

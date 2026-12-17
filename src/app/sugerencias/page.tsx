@@ -24,7 +24,7 @@ export default async function SuggestionsPage({ searchParams }: { searchParams: 
         : "¿Echas en falta algo?";
 
   return (
-    <main className="section-shell max-w-4xl">
+    <div className="section-shell max-w-4xl">
       <p className="label">Ayúdanos a mejorar Tenlo</p>
       <h1 className="page-title">{title}</h1>
       <p className="lead max-w-3xl">
@@ -62,6 +62,6 @@ export default async function SuggestionsPage({ searchParams }: { searchParams: 
           )}
         </div>
       </section>
-    </main>
+    </div>
   );
 }

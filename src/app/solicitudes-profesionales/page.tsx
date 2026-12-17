@@ -103,7 +103,7 @@ export default async function ProviderRequestsPage() {
   const queryError = businessResult.error || requestsResult.error || performanceResult.error || previousPerformanceResult.error;
 
   return (
-    <main className="section-shell">
+    <div className="section-shell">
       <p className="label">Área profesional</p>
       <h1 className="page-title">Solicitudes recibidas</h1>
       <p className="lead max-w-4xl">Responde desde Tenlo sin acceder a la identidad ni a los datos de contacto de la familia. La familia verá tu respuesta en su área privada.</p>
@@ -162,6 +162,6 @@ export default async function ProviderRequestsPage() {
           <Link href="/mi-ficha-profesional" className="btn-primary mt-6"><BriefcaseBusiness size={18} aria-hidden />Revisar mi ficha</Link>
         </section>
       )}
-    </main>
+    </div>
   );
 }
