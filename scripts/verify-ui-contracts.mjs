@@ -154,3 +154,21 @@ for (const slug of auditedSchools) {
   assert.equal(schoolListingCanonical({ ...proxy, slug: "unrelated-school" }, [center]), undefined);
 }
 console.log("OK Canonicaliza solo las tres copias auditadas y exige su centro equivalente.");
+
+{
+  const { categoriesWithPublishedListings } = await import("../src/lib/directory-indexability.ts");
+  const categoryFixtures = [{ id: "centros" }, { id: "extraescolares" }, { id: "clases" }, { id: "libros" }];
+  const listingFixtures = [
+    { status: "published", categoryId: "centros", municipality: "Boadilla" },
+    { status: "published", categoryId: "centros", municipality: "Boadilla" },
+    { status: "pending_review", categoryId: "extraescolares", municipality: "Boadilla" },
+    { status: "published", categoryId: "clases", municipality: "Las Rozas" }
+  ];
+  if (categoriesWithPublishedListings(categoryFixtures, listingFixtures, "Boadilla").map(({ id }) => id).join(",") !== "centros") {
+    throw new Error("Un municipio solo debe enlazar categorías con oferta publicada propia, sin repetirlas.");
+  }
+  if (categoriesWithPublishedListings(categoryFixtures, listingFixtures).map(({ id }) => id).join(",") !== "centros,clases") {
+    throw new Error("El índice de categorías global no debe incluir borradores o categorías vacías.");
+  }
+  console.log("OK Los enlaces locales y el sitemap comparten el mismo criterio de oferta publicada.");
+}

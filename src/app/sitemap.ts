@@ -3,17 +3,9 @@ import { loadDirectorySnapshot } from "@/lib/directory-repository";
 import { categories, municipalities } from "@/lib/mock-data";
 import { siteConfig } from "@/lib/site";
 import { schoolListingCanonical } from "@/lib/school-canonical";
-import type { Listing } from "@/lib/types";
+import { categoriesWithPublishedListings } from "@/lib/directory-indexability";
 
 const baseUrl = siteConfig.currentDomain;
-
-function hasPublishedListings(listings: Listing[], categoryId: string, municipalityName?: string) {
-  return listings.some((listing) => (
-    listing.status === "published" &&
-    listing.categoryId === categoryId &&
-    (!municipalityName || listing.municipality === municipalityName)
-  ));
-}
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const { centers, listings, providers } = await loadDirectorySnapshot();
@@ -22,12 +14,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const trustRoutes = ["/cookies", "/normas-comunidad", "/contacto", "/sugerencias"];
   const zoneRoutes = municipalities.map((municipality) => `/zonas/${municipality.slug}`);
   const localRoutes = municipalities.flatMap((municipality) => (
-    categories
-      .filter((category) => hasPublishedListings(listings, category.id, municipality.name))
+    categoriesWithPublishedListings(categories, listings, municipality.name)
       .map((category) => `/${municipality.slug}/${category.slug}`)
   ));
-  const categoryRoutes = categories
-    .filter((category) => hasPublishedListings(listings, category.id))
+  const categoryRoutes = categoriesWithPublishedListings(categories, listings)
     .map((category) => `/categoria/${category.slug}`);
   const centerRoutes = centers.map((center) => `/centros/${center.slug}`);
   const serviceRoutes = providers.map((provider) => `/servicios/${provider.id}`);

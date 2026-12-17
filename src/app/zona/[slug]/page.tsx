@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import CenterCard from "@/components/CenterCard";
 import ListingCard from "@/components/ListingCard";
+import { categoriesWithPublishedListings } from "@/lib/directory-indexability";
 import { loadDirectorySnapshot } from "@/lib/directory-repository";
-import { municipalities } from "@/lib/mock-data";
+import { categories, municipalities } from "@/lib/mock-data";
 
 export function generateStaticParams() {
   return municipalities.map((municipality) => ({ slug: municipality.slug }));
@@ -31,12 +33,22 @@ export default async function ZonePage({ params }: { params: Promise<{ slug: str
   const { centers, listings } = await loadDirectorySnapshot();
   const zoneListings = listings.filter((listing) => listing.municipality === municipality.name);
   const zoneCenters = centers.filter((center) => center.municipality === municipality.name);
+  const availableCategories = categoriesWithPublishedListings(categories, zoneListings);
 
   return (
     <div className="page py-10">
       <p className="label">Zona</p>
       <h1 className="page-title text-ink">Servicios para familias en {municipality.name}</h1>
       <p className="mt-3 max-w-3xl text-slatecopy">{municipality.description}</p>
+      {availableCategories.length > 0 ? (
+        <nav className="mt-6 flex flex-wrap gap-3" aria-label="Categorías de esta zona">
+          {availableCategories.map((category) => (
+            <Link key={category.id} href={`/${municipality.slug}/${category.slug}`} prefetch={false} className="btn-secondary">
+              {category.name} en {municipality.name}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
       <section className="mt-8">
         <h2 className="section-title">Publicaciones</h2>
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
