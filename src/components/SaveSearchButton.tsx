@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { BookmarkPlus, Check, X } from "lucide-react";
+import { BookmarkPlus, Check } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useState } from "react";
-import { createPortal } from "react-dom";
+import { useRef, useState } from "react";
+import SaveLoginDialog from "@/components/SaveLoginDialog";
 import { pushTrackingEvent } from "@/lib/analytics";
 import { createSupabaseBrowserClient, hasSupabaseBrowserConfig } from "@/lib/supabase/client";
 
@@ -27,6 +26,7 @@ export default function SaveSearchButton({ category, categoryLabel, municipality
   const [saved, setSaved] = useState(false);
   const [notice, setNotice] = useState("");
   const [loginOpen, setLoginOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const returnPath = `${pathname}${searchParams.size ? `?${searchParams.toString()}` : ""}`;
 
   async function saveSearch() {
@@ -71,29 +71,21 @@ export default function SaveSearchButton({ category, categoryLabel, municipality
   return (
     <>
       <div className="flex flex-col items-start gap-2">
-        <button type="button" className="btn-secondary" onClick={saveSearch} disabled={loading || saved} aria-pressed={saved}>
+        <button ref={triggerRef} type="button" className="btn-secondary" onClick={saveSearch} disabled={loading || saved} aria-pressed={saved}>
           {saved ? <Check size={18} aria-hidden /> : <BookmarkPlus size={18} aria-hidden />}
           {loading ? "Guardando..." : saved ? "Búsqueda guardada" : "Guardar búsqueda"}
         </button>
         {notice ? <p className="text-xs leading-5 text-muted" role="status">{notice}</p> : null}
       </div>
-      {loginOpen && typeof document !== "undefined" ? createPortal(
-        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/55 px-5 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="save-search-dialog-title">
-          <div className="w-full max-w-sm rounded-[24px] border border-line bg-panel p-6 shadow-lift">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="chip">Búsquedas guardadas</p>
-                <h2 id="save-search-dialog-title" className="mt-3 text-2xl font-bold text-slatecopy">Vuelve cuando quieras</h2>
-              </div>
-              <button type="button" className="icon-button h-9 w-9 rounded-xl" aria-label="Cerrar" onClick={() => setLoginOpen(false)}><X size={17} aria-hidden /></button>
-            </div>
-            <p className="mt-4 text-sm leading-6 text-muted">Crea una cuenta o inicia sesión para recuperar esta búsqueda desde cualquier dispositivo.</p>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              <Link href={`/login?next=${encodeURIComponent(returnPath)}`} className="btn-primary">Registrarme</Link>
-              <Link href={`/login?next=${encodeURIComponent(returnPath)}`} className="btn-secondary">Entrar</Link>
-            </div>
-          </div>
-        </div>, document.body
+      {loginOpen ? (
+        <SaveLoginDialog
+          label="Búsquedas guardadas"
+          title="Vuelve cuando quieras"
+          description="Crea una cuenta o inicia sesión para recuperar esta búsqueda desde cualquier dispositivo."
+          returnPath={returnPath}
+          triggerRef={triggerRef}
+          onDismiss={() => setLoginOpen(false)}
+        />
       ) : null}
     </>
   );

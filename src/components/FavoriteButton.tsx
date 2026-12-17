@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { Heart, X } from "lucide-react";
+import { Heart } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef, useState } from "react";
+import SaveLoginDialog from "@/components/SaveLoginDialog";
 import { pushTrackingEvent } from "@/lib/analytics";
 import { createSupabaseBrowserClient, hasSupabaseBrowserConfig } from "@/lib/supabase/client";
 
@@ -24,7 +23,7 @@ export default function FavoriteButton({ category, className = "icon-button", la
   const [saved, setSaved] = useState(initialSaved);
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState("");
-  const canUsePortal = typeof document !== "undefined";
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
   const router = useRouter();
 
@@ -99,33 +98,20 @@ export default function FavoriteButton({ category, className = "icon-button", la
 
   return (
     <>
-      <button type="button" className={className} aria-label={buttonLabel} aria-pressed={saved} onClick={handleClick} disabled={loading}>
+      <button ref={triggerRef} type="button" className={className} aria-label={buttonLabel} aria-pressed={saved} onClick={handleClick} disabled={loading}>
         <Heart size={19} fill={saved ? "currentColor" : "none"} aria-hidden />
         {showLabel ? <span>{loading ? "Guardando..." : saved ? "Quitar favorito" : label}</span> : null}
       </button>
       {notice ? <span className="sr-only" role="status">{notice}</span> : null}
-      {open && canUsePortal ? createPortal(
-        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/55 px-5 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="favorite-dialog-title">
-          <div className="w-full max-w-sm rounded-[24px] border border-line bg-panel p-6 shadow-lift">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="chip">Favoritos</p>
-                <h2 id="favorite-dialog-title" className="mt-3 text-2xl font-bold text-slatecopy">Guarda tus recursos</h2>
-              </div>
-              <button type="button" className="icon-button h-9 w-9 rounded-xl" aria-label="Cerrar" onClick={() => setOpen(false)}>
-                <X size={17} aria-hidden />
-              </button>
-            </div>
-            <p className="mt-4 text-sm leading-6 text-muted">
-              Crea una cuenta o inicia sesión para guardar servicios, centros y recursos en tu zona.
-            </p>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              <Link href={`/login?next=${encodeURIComponent(pathname)}`} className="btn-primary">Registrarme</Link>
-              <Link href={`/login?next=${encodeURIComponent(pathname)}`} className="btn-secondary">Entrar</Link>
-            </div>
-          </div>
-        </div>,
-        document.body
+      {open ? (
+        <SaveLoginDialog
+          label="Favoritos"
+          title="Guarda tus recursos"
+          description="Crea una cuenta o inicia sesión para guardar servicios, centros y recursos en tu zona."
+          returnPath={pathname}
+          triggerRef={triggerRef}
+          onDismiss={() => setOpen(false)}
+        />
       ) : null}
     </>
   );
