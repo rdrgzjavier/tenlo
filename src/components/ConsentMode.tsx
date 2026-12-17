@@ -14,6 +14,19 @@ declare global {
 
 export default function ConsentMode({ gtmId }: { gtmId?: string }) {
   useEffect(() => {
+    const markAnalyticsReady = (script: HTMLScriptElement) => {
+      if (!window.__tenloAnalyticsConsent || window.__tenloAnalyticsReady) return;
+      if (script.dataset.analyticsInitialized !== "true") {
+        script.dataset.analyticsInitialized = "true";
+        window.dataLayer?.push({ event: "analytics_consent_granted" });
+      }
+      window.setTimeout(() => {
+        if (!window.__tenloAnalyticsConsent || window.__tenloAnalyticsReady) return;
+        window.__tenloAnalyticsReady = true;
+        window.dispatchEvent(new Event("tenlo:analytics-ready"));
+      }, 0);
+    };
+
     const loadGtm = () => {
       if (!gtmId) return;
       let script = document.getElementById("gtm-script") as HTMLScriptElement | null;
@@ -25,7 +38,11 @@ export default function ConsentMode({ gtmId }: { gtmId?: string }) {
         script.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(gtmId)}`;
         document.head.appendChild(script);
       }
-      if (script.dataset.analyticsReady === "true" || script.dataset.analyticsWaiting === "true") return;
+      if (script.dataset.analyticsReady === "true") {
+        markAnalyticsReady(script);
+        return;
+      }
+      if (script.dataset.analyticsWaiting === "true") return;
       script.dataset.analyticsWaiting = "true";
       const startedAt = Date.now();
       const readyTimer = window.setInterval(() => {
@@ -34,11 +51,7 @@ export default function ConsentMode({ gtmId }: { gtmId?: string }) {
           if (!script) return;
           delete script.dataset.analyticsWaiting;
           script.dataset.analyticsReady = "true";
-          window.dataLayer?.push({ event: "analytics_consent_granted" });
-          window.setTimeout(() => {
-            window.__tenloAnalyticsReady = true;
-            window.dispatchEvent(new Event("tenlo:analytics-ready"));
-          }, 0);
+          markAnalyticsReady(script);
           return;
         }
         if (Date.now() - startedAt >= 10_000) {
