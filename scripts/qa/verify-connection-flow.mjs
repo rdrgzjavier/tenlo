@@ -156,8 +156,8 @@ try {
     return Response.json({ id: "qa-mail-captured" });
   };
 
-  const paths = ["connection-request", "admin/connection-notify", "provider/connection-response", "connection-feedback"];
-  const [intake, notify, reply, feedback] = await Promise.all(paths.map((path) => import(new URL(`../../src/app/api/${path}/route.ts`,import.meta.url))));
+  const paths = ["connection-request", "admin/connection-notify", "provider/connection-response", "connection-feedback", "admin/connection-remind"];
+  const [intake, notify, reply, feedback, remind] = await Promise.all(paths.map((path) => import(new URL(`../../src/app/api/${path}/route.ts`,import.meta.url))));
   const call = async (route, user, json, expected) => {
     const response = await contexts.run({ user }, () => route.POST(new Request("http://local.invalid/api/test", {
       method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify(json)
@@ -314,6 +314,23 @@ try {
   }
   assert.equal((await getRequests()).length, 7);
   console.log("PASS: text and HTML have isolated CTAs and no family contact data; either notification can fail independently without losing the request.");
+  const remindRequest = await call(intake, "family", { ...form, idempotencyKey: randomUUID() }, 200);
+  const reminderId = (await db.query("select id from public.connection_requests where event_id=$1", [remindRequest.eventId])).rows[0].id;
+  await call(notify, "admin", { recordId: reminderId }, 200);
+  await call(remind, "provider", { recordId: reminderId }, 403);
+  await call(remind, "admin", { recordId: reminderId }, 409);
+  await db.query("update public.connection_requests set provider_notified_at=now()-interval '49 hours' where id=$1", [reminderId]);
+  let reminderStart = mail.length;
+  deliveryFails = true;
+  await call(remind, "admin", { recordId: reminderId }, 502);
+  deliveryFails = false;
+  await call(remind, "admin", { recordId: reminderId }, 200);
+  await call(remind, "anotherAdmin", { recordId: reminderId }, 409);
+  assert.equal(mail.length, reminderStart + 1);
+  assert.match(mail[reminderStart].html, /Responder solicitud/);
+  assert.match(mail[reminderStart].text, /Responder solicitud/);
+  assert.ok((await db.query("select provider_reminded_at from public.connection_requests where id=$1", [reminderId])).rows[0].provider_reminded_at);
+  console.log("PASS: reminder requires an authorized admin and 48 hours, recovers from explicit rejection, and records one branded result.");
   hook.deregister();
 } finally {
   await db.close();
