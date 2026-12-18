@@ -63,6 +63,9 @@ export default function PasswordRecoveryRequest() {
           <div className="mt-6 rounded-2xl border border-sage/40 bg-sage/10 p-5" role="status">
             <h2 className="text-lg font-bold text-slatecopy">Revisa tu correo</h2>
             <p className="mt-2 text-sm leading-6 text-muted">Si hay una cuenta asociada, te hemos enviado las instrucciones. Revisa también la carpeta de spam.</p>
+            <p className="mt-2 text-sm leading-6 text-muted">
+              Abre el mensaje más reciente de Tenlo. Si Gmail oculta el contenido, toca los tres puntos dentro del mensaje para ver el enlace.
+            </p>
           </div>
         ) : (
           <form className="mt-6 grid gap-4" onSubmit={handleSubmit}>
