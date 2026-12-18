@@ -48,7 +48,20 @@ export default async function RequestsPage() {
     supabase.from("connection_requests").select("id,target_id,category_id,municipality,status,provider_notified_at,provider_response_summary,alternative_summary,last_family_update_at,created_at").eq("family_id", authData.user.id).order("created_at", { ascending: false }),
     supabase.from("connection_feedback").select("request_id,useful,outcome").eq("family_id", authData.user.id)
   ]);
+  if (requestsResult.error || !requestsResult.data) {
+    return (
+      <div className="section-shell">
+        <p className="label">Área personal</p>
+        <h1 className="page-title">Mis solicitudes</h1>
+        <div role="alert" className="mt-6 max-w-2xl rounded-2xl border border-coral/30 bg-coral/10 p-4 text-sm text-slatecopy">
+          <p className="font-semibold">No hemos podido cargar tus solicitudes.</p>
+          <p className="mt-1">Recarga esta página antes de volver a enviar una solicitud.</p>
+        </div>
+      </div>
+    );
+  }
   const requests = requestsResult.data;
+  const feedbackUnavailable = Boolean(feedbackResult.error);
   const feedbackByRequest = new Map((feedbackResult.data ?? []).map((item) => [item.request_id, item]));
   const hasRequests = Boolean(requests?.length);
 
@@ -57,6 +70,11 @@ export default async function RequestsPage() {
       <p className="label">Área personal</p>
       <h1 className="page-title">Mis solicitudes</h1>
       <p className="lead max-w-4xl">Aquí podrás seguir el estado de los contactos iniciados dentro de Tenlo.</p>
+      {feedbackUnavailable && hasRequests ? (
+        <p role="alert" className="mt-6 rounded-2xl border border-coral/30 bg-coral/10 p-4 text-sm text-slatecopy">
+          Puedes leer tus solicitudes y respuestas, pero no hemos podido cargar las valoraciones. Recarga la página para volver a intentarlo.
+        </p>
+      ) : null}
       {hasRequests ? (
         <div className="mt-8 grid gap-4 md:grid-cols-2">
           {requests?.map((request) => {
@@ -74,7 +92,7 @@ export default async function RequestsPage() {
                 {request.alternative_summary ? <div className="mt-3 rounded-2xl border border-ink/20 bg-ink/5 p-4"><p className="text-xs font-bold uppercase tracking-wide text-ink">Alternativa de Tenlo</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slatecopy">{request.alternative_summary}</p></div> : null}
                 {request.last_family_update_at ? <p className="mt-3 text-xs text-muted">Última actualización: {new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }).format(new Date(request.last_family_update_at))}</p> : null}
                 <p className="mt-3 text-xs text-muted">Enviada el {new Intl.DateTimeFormat("es-ES", { dateStyle: "medium" }).format(new Date(request.created_at))}</p>
-                {canReportOutcome ? <RequestOutcomeFeedback requestId={request.id} initialUseful={feedback?.useful} initialOutcome={feedback?.outcome} /> : null}
+                {canReportOutcome && !feedbackUnavailable ? <RequestOutcomeFeedback requestId={request.id} initialUseful={feedback?.useful} initialOutcome={feedback?.outcome} /> : null}
                 {listing ? <Link href={`/anuncios/${listing.slug}`} className="btn-secondary mt-5 w-full">Ver ficha</Link> : null}
               </article>
             );
