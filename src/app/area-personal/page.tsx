@@ -213,11 +213,27 @@ export default async function PersonalAreaPage() {
   if (!hasSupabaseServerConfig()) return <PrivateAreaUnavailable />;
 
   const { user, profile } = await ensureProfile();
-  const reviewStatus = profile?.status === "approved" ? "Cuenta activa" : "Pendiente de revisión";
+  const isProvider = Boolean(profile?.role && profile.role !== "family" && profile.role !== "tenlo_admin");
+  let reviewStatus = profile?.status === "approved" ? "Cuenta activa" : "Pendiente de revisión";
+  if (isProvider) {
+    const supabase = await createSupabaseServerClient();
+    const { data: fichas, error } = await supabase.from("business_profiles")
+      .select("status")
+      .eq("owner_id", user.id)
+      .in("status", ["approved", "pending_review", "draft", "rejected"]);
+    const statuses = new Set(fichas?.map((ficha) => ficha.status));
+    if (error) reviewStatus = "No hemos podido consultar el estado de tus fichas";
+    else if (statuses.has("approved")) reviewStatus = "Tienes una ficha profesional aprobada";
+    else if (statuses.has("pending_review")) reviewStatus = "Ficha profesional pendiente de revisión";
+    else if (statuses.has("rejected")) reviewStatus = "Tu ficha profesional necesita cambios";
+    else if (statuses.has("draft")) reviewStatus = "Tienes una ficha profesional en borrador";
+    else reviewStatus = "Todavía no tienes una ficha profesional vinculada";
+  }
+
   const displayName = profile?.public_name ?? profile?.display_name ?? user.email?.split("@")[0] ?? "Tenlo";
   const visibleActions = profile?.role === "tenlo_admin"
     ? [...accountActions, { title: "Operación del piloto", text: "Revisa reclamaciones, solicitudes, publicaciones, bajas e incidencias.", href: "/admin", Icon: LayoutDashboard }]
-    : profile?.role && profile.role !== "family"
+    : isProvider
       ? [providerProfileAction, providerRequestsAction, providerPerformanceAction, ...accountActions]
       : accountActions;
 
