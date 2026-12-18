@@ -36,9 +36,17 @@ assert(
   familyRequestsPage.includes('["responded", "declined", "alternative_offered", "closed"].includes(request.status)') && familyRequestsPage.includes("<RequestOutcomeFeedback"),
   "La valoración debe pedirse solo cuando existe respuesta, rechazo, alternativa o cierre."
 );
+const ownedRequestCheck = /\.from\("connection_requests"\)\.select\("id"\)\.eq\("id", requestId\)\.eq\("family_id", authData\.user\.id\)\.maybeSingle\(\)/;
+const scopedInsert = /\.from\("connection_feedback"\)\.insert\(\{\s*request_id: requestId,\s*family_id: authData\.user\.id,\s*\.\.\.rating\s*\}\)/;
+const scopedUpdate = /\.from\("connection_feedback"\)\s*\.update\(rating\)\s*\.eq\("request_id", requestId\)\s*\.eq\("family_id", authData\.user\.id\)/;
+const editableRating = /const rating = \{\s*useful: body\.useful,\s*outcome: [^\n]+\s*\};/;
 assert(
-  feedbackRoute.includes('.eq("family_id", authData.user.id)') && feedbackRoute.includes('.from("connection_feedback").upsert'),
-  "Solo la familia propietaria debe poder guardar o modificar el resultado de su solicitud."
+  ownedRequestCheck.test(feedbackRoute) &&
+    feedbackRoute.indexOf("if (!ownedRequest)") > feedbackRoute.search(ownedRequestCheck) &&
+    feedbackRoute.indexOf("if (!ownedRequest)") < feedbackRoute.search(scopedInsert) &&
+    scopedInsert.test(feedbackRoute) && scopedUpdate.test(feedbackRoute) && editableRating.test(feedbackRoute) &&
+    !/\.from\("connection_feedback"\)\s*\.upsert\(/.test(feedbackRoute),
+  "Solo la familia propietaria debe poder guardar o modificar el resultado; la actualización no puede escribir los identificadores."
 );
 assert(
   feedbackForm.includes('"information"') && feedbackForm.includes('"conversation"') && feedbackForm.includes('"proposal"') && feedbackForm.includes('"booking"') && feedbackForm.includes('"hired"') && feedbackForm.includes('"not_progressed"'),
