@@ -162,11 +162,16 @@ export async function POST(request: Request) {
         : `<p style="margin:0 0 14px;line-height:1.6">No hemos podido aprobar por ahora la ficha profesional de <strong>${businessName}</strong>.</p><p style="margin:0;line-height:1.6">Responde a este email si quieres aportar información o corregir los datos para que podamos revisarla de nuevo.</p>`
     );
 
+    const text = approved
+      ? `Hemos aprobado la ficha profesional de ${businessBeforeUpdate.business_name}. La confianza y la verificación se revisan por separado. Si todavía falta definir algún servicio antes de publicarlo, el equipo de Tenlo contactará contigo.`
+      : `No hemos podido aprobar por ahora la ficha profesional de ${businessBeforeUpdate.business_name}. Responde a este email si quieres aportar información o corregir los datos para que podamos revisarla de nuevo.`;
+
     try {
       const notification = await sendMail({
         to: businessBeforeUpdate.contact_email,
         subject,
         html,
+        text: `${text}\n\nTenlo`,
         replyTo: ADMIN_EMAIL
       });
       notificationSent = notification.sent;
