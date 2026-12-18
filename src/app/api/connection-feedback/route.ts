@@ -18,8 +18,30 @@ export async function POST(request: Request) {
   const { data: ownedRequest } = await supabase.from("connection_requests").select("id").eq("id", requestId).eq("family_id", authData.user.id).maybeSingle();
   if (!ownedRequest) return NextResponse.json({ error: "No puedes valorar esta solicitud." }, { status: 403 });
 
-  const { error } = await supabase.from("connection_feedback").upsert({ request_id: requestId, family_id: authData.user.id, useful: body.useful, outcome: outcome as "information" | "conversation" | "proposal" | "booking" | "hired" | "not_progressed" }, { onConflict: "request_id" });
-  if (error) return NextResponse.json({ error: "No hemos podido guardar la valoración." }, { status: 500 });
+  const rating = {
+    useful: body.useful,
+    outcome: outcome as "information" | "conversation" | "proposal" | "booking" | "hired" | "not_progressed"
+  };
+  const failed = () => NextResponse.json({ error: "No hemos podido guardar la valoración." }, { status: 500 });
+
+  // PostgREST merge-upsert also updates the identity columns. RLS and the
+  // column grants intentionally allow only useful/outcome to be updated.
+  const { error: insertError } = await supabase.from("connection_feedback").insert({
+    request_id: requestId,
+    family_id: authData.user.id,
+    ...rating
+  });
+  if (insertError?.code === "23505") {
+    const { data: updated, error: updateError } = await supabase.from("connection_feedback")
+      .update(rating)
+      .eq("request_id", requestId)
+      .eq("family_id", authData.user.id)
+      .select("id")
+      .maybeSingle();
+    if (updateError || !updated) return failed();
+  } else if (insertError) {
+    return failed();
+  }
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }
 
