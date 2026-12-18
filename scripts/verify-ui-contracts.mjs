@@ -154,3 +154,6 @@ for (const slug of auditedSchools) {
   assert.equal(schoolListingCanonical({ ...proxy, slug: "unrelated-school" }, [center]), undefined);
 }
 console.log("OK Canonicaliza solo las tres copias auditadas y exige su centro equivalente.");
+
+// Render the family inbox against healthy and failed data reads.
+await import("./qa/verify-family-request-list.mjs");
