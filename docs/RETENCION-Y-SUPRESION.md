@@ -50,11 +50,12 @@ Referencias públicas:
    - eliminar;
    - anonimizar de forma irreversible;
    - conservar de manera bloqueada por una excepción documentada.
-6. Se elimina la cuenta de Auth al final, después de desvincular o anonimizar las relaciones que lo requieran.
+6. Se revocan las sesiones y se elimina la cuenta de Auth al final, después de desvincular o anonimizar las relaciones que lo requieran. Con la migración 0046 aplicada, la auditoría de exportaciones conserva ámbito, contador y fecha, pero pierde el vínculo con el perfil eliminado. No se debe borrar manualmente esa auditoría para saltarse un bloqueo: si la baja falla, se mantiene pendiente y se revisa el motivo.
 7. Se registra en la auditoría únicamente: solicitud, responsable, fecha, conjuntos tratados, resultado y excepciones. No se copia el contenido eliminado.
 8. Se confirma la finalización a la persona y se cierra la tarea.
    En el backoffice, `Baja completada` se selecciona solo después de ejecutar los pasos anteriores; el cambio no elimina datos por sí mismo y envía el email de cierre. `No procede` también genera un aviso para poder revisar el caso.
-9. Si se restaura una copia anterior, se consulta el registro de supresiones y se repiten las eliminaciones antes de reabrir el servicio.
+9. Después del acuse de cierre, retira del expediente el email y el nombre utilizados para comunicarlo, salvo excepción documentada. Revisa por separado qué identificadores persisten en los registros de Auth y su retención; quitar el vínculo en la auditoría de exportaciones no elimina dichos registros.
+10. Si se restaura una copia anterior, se consulta el registro de supresiones y se repiten las eliminaciones antes de reabrir el servicio.
 
 ## Requisitos técnicos antes de automatizar
 
