@@ -76,7 +76,7 @@ try {
         const keys = Object.keys(row);
         sql = `insert into public.${q(table)}(${keys.map(q)}) values (${Object.values(row).map(value)})`;
         if (mode === "upsert") {
-          sql += ` on conflict (${q(conflict)}) do update set useful=excluded.useful,outcome=excluded.outcome`;
+          sql += ` on conflict (${q(conflict)}) do update set ${keys.map(k => `${q(k)}=excluded.${q(k)}`).join(",")}`;
         }
       } else {
         sql = mode === "update"
@@ -247,6 +247,9 @@ try {
   assert.ok((await getRequests())[0].first_response_at);
   const outcome = { requestId:id, useful:true, outcome:"information" };
   for (const role of ["otherFamily","provider"]) await call(feedback, role, outcome, 403);
+  await call(feedback, "family", outcome, 200);
+  await call(feedback, "family", { ...outcome, useful: false, outcome: "not_progressed" }, 200);
+  assert.deepEqual(await getFeedback(), [{ request_id: id, family_id: callerIds.family, useful: false, outcome: "not_progressed" }]);
   await call(feedback, "family", outcome, 200);
   assert.deepEqual(await getFeedback(), [{ request_id:id,family_id:callerIds.family,useful:true,outcome:"information" }]);
   console.log(`PASS: ${migrations.length} migrations, intake->assigned->delivered->responded->useful, role negatives, failed mail and duplicate sequential notify.`);
