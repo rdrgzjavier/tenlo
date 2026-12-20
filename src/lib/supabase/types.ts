@@ -384,7 +384,7 @@ export type Database = {
       data_export_audit: {
         Row: {
           id: string;
-          actor_id: string;
+          actor_id: string | null;
           export_scope: "admin_operation" | "account_portability";
           record_count: number;
           created_at: string;
