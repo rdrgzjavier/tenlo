@@ -1,10 +1,12 @@
+import { listingDetailPath } from "@/lib/school-canonical";
 import Link from "next/link";
 import { MapPin, MessageCircle } from "lucide-react";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import FavoriteButton from "@/components/FavoriteButton";
 import { trackingAttrs } from "@/lib/analytics";
 import { uniqueDisplayTags } from "@/lib/display-labels";
-import { ageLabel, categories } from "@/lib/mock-data";
+import { categories } from "@/lib/mock-data";
+import { ageLabel } from "@/lib/age-range";
 import type { Listing } from "@/lib/types";
 import { StatusBadge, TrustBadge } from "./Badge";
 
@@ -63,7 +65,7 @@ export default function ListingCard({ listing, searchPosition }: { listing: List
   const centerType = listing.categoryId === "centros" ? listing.details.Tipo : undefined;
   const typeLabel = centerType || (isChildcareListing(listing) ? "Perfil de canguro" : category?.name ?? "Recurso local");
   const detailLabel = listing.categoryId === "centros" ? listing.details.Etapas || listing.area : listing.availability ?? listing.area;
-  const detailHref = `/anuncios/${listing.slug}`;
+  const detailHref = listingDetailPath(listing);
   const hiddenTags = [
     primaryCategory,
     category?.name,
@@ -106,7 +108,7 @@ export default function ListingCard({ listing, searchPosition }: { listing: List
           <p className="mt-2 flex items-center gap-1.5 text-slatecopy"><MapPin size={15} className="text-ink" aria-hidden />{listing.municipality}</p>
         </div>
         <dl className="mt-4 grid gap-2 text-sm text-slatecopy">
-          <div className="flex justify-between gap-3"><dt>{isChildcareListing(listing) ? "Edades" : "Edad"}</dt><dd className="font-medium text-ink">{ageLabel(listing)}</dd></div>
+          {listing.categoryId !== "centros" ? <div className="flex justify-between gap-3"><dt>{isChildcareListing(listing) ? "Edades" : "Edad"}</dt><dd className="font-medium text-ink">{ageLabel(listing)}</dd></div> : null}
           <div className="flex justify-between gap-3"><dt>Precio</dt><dd className="font-medium text-ink">{listing.priceLabel ?? (listing.price ? `${listing.price} €` : "Consultar")}</dd></div>
         </dl>
         <div className="mt-auto flex flex-wrap gap-2 pt-5">

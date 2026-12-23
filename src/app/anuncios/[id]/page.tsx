@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { CalendarDays, Clock3, Euro, Flag, MessageCircle, Phone, ShieldAlert, ShieldCheck, Sparkles } from "lucide-react";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import AnalyticsViewEvent from "@/components/AnalyticsViewEvent";
@@ -11,9 +11,10 @@ import LocationCard from "@/components/LocationCard";
 import ShareButton from "@/components/ShareButton";
 import { trackingAttrs } from "@/lib/analytics";
 import { loadDirectorySnapshot } from "@/lib/directory-repository";
-import { schoolListingCanonical } from "@/lib/school-canonical";
+import { listingDetailPath } from "@/lib/school-canonical";
 import { uniqueDisplayTags } from "@/lib/display-labels";
-import { ageLabel, categories } from "@/lib/mock-data";
+import { categories } from "@/lib/mock-data";
+import { ageLabel } from "@/lib/age-range";
 import type { Listing } from "@/lib/types";
 
 export async function generateStaticParams() {
@@ -23,11 +24,11 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  const { listings, centers } = await loadDirectorySnapshot();
+  const { listings } = await loadDirectorySnapshot();
   const listing = listings.find((item) => item.id === id || item.slug === id);
-  const canonical = listing ? schoolListingCanonical(listing, centers) : undefined;
+  const canonical = listing ? listingDetailPath(listing) : undefined;
   return {
-    title: listing ? `${listing.title} | Tenlo` : "Recurso | Tenlo",
+    title: listing ? `${listing.title} en ${listing.municipality} | Tenlo` : "Recurso | Tenlo",
     description: listing?.description,
     alternates: canonical ? { canonical } : undefined
   };
@@ -85,9 +86,9 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
   const snapshot = await loadDirectorySnapshot();
   const listing = snapshot.listings.find((item) => item.id === id || item.slug === id);
   if (!listing) notFound();
+  if (listing.canonicalPath || id !== listing.slug) permanentRedirect(listingDetailPath(listing));
   const category = categories.find((item) => item.id === listing.categoryId);
   const center = snapshot.centers.find((item) => item.id === listing.centerId);
-  const canonicalSchool = schoolListingCanonical(listing, snapshot.centers);
   const provider = snapshot.providers.find((item) => item.userId === listing.userId || item.id === listing.userId);
   const isVerified = listing.trustLevel === "verified" || listing.trustLevel === "official";
   const childcareListing = isChildcareListing(listing.categoryId);
@@ -106,7 +107,6 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
             <h1 className="detail-title text-ink">{listing.title}</h1>
           </div>
           <p className="mt-5 text-lg leading-8 text-slatecopy">{listing.description}</p>
-          {canonicalSchool ? <Link href={canonicalSchool} className="mt-3 inline-block font-semibold underline">Consultar ficha completa del centro</Link> : null}
           <div className="mt-5 flex flex-wrap gap-2">
             {categoryLabel ? <span className="chip">{categoryLabel}</span> : null}
             {visibleTags.map((tag) => <span key={tag} className="chip">{tag}</span>)}

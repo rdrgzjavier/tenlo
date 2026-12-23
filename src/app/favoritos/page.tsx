@@ -1,3 +1,4 @@
+import { listingDetailPath } from "@/lib/school-canonical";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -38,7 +39,7 @@ export default async function FavoritesPage() {
       targetId: favorite.target_id,
       targetType: favorite.target_type as "listing" | "center" | "provider",
       title: listing?.title ?? "Ficha guardada",
-      href: listing ? `/anuncios/${listing.slug}` : "/buscar",
+      href: listing ? listingDetailPath(listing) : "/buscar",
       category: listing?.categoryId ?? "servicios",
       municipality: listing?.municipality ?? "",
       area: listing?.area ?? "",

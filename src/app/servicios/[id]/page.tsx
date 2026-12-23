@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { CalendarDays, Clock3, Euro, ExternalLink, Mail, MessageCircle, Phone, Sparkles } from "lucide-react";
 import AnalyticsViewEvent from "@/components/AnalyticsViewEvent";
 import { TrustBadge } from "@/components/Badge";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import FavoriteButton from "@/components/FavoriteButton";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import InformationTraceability from "@/components/InformationTraceability";
 import JsonLd from "@/components/JsonLd";
@@ -14,8 +15,9 @@ import ProviderProfileSections from "@/components/ProviderProfileSections";
 import ShareButton from "@/components/ShareButton";
 import { trackingAttrs } from "@/lib/analytics";
 import { loadDirectorySnapshot } from "@/lib/directory-repository";
+import { listingDetailPath } from "@/lib/school-canonical";
 import { uniqueDisplayTags } from "@/lib/display-labels";
-import { ageLabel } from "@/lib/mock-data";
+import { ageLabel } from "@/lib/age-range";
 import type { Listing, Provider } from "@/lib/types";
 
 const serviceFallbackImage = "https://images.pexels.com/photos/3184465/pexels-photo-3184465.jpeg?auto=compress&cs=tinysrgb&w=1600";
@@ -73,7 +75,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { providers } = await loadDirectorySnapshot();
   const provider = providers.find((item) => item.id === id || item.userId === id);
   if (!provider) return { title: "Servicio no encontrado | Tenlo" };
-  return { title: `${provider.businessName} | Servicios para familias | Tenlo`, description: provider.description };
+  return { title: `${provider.businessName} en ${provider.municipality}: ${providerCategoryLabel(provider)} | Tenlo`, description: provider.description, alternates: { canonical: `/servicios/${provider.id}` } };
 }
 
 export default async function ServiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -81,10 +83,13 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
   const snapshot = await loadDirectorySnapshot();
   const provider = snapshot.providers.find((item) => item.id === id || item.userId === id);
   if (!provider) notFound();
+  if (id !== provider.id) permanentRedirect(`/servicios/${provider.id}`);
 
   const personalProvider = isPersonalProvider(provider);
   const childcareProvider = isChildcareProvider(provider);
-  const listing = snapshot.listings.find((item) => item.userId === provider.userId && item.publicationType === "proveedor");
+  const linkedListings = snapshot.listings.filter((item) => item.userId === provider.userId && item.publicationType === "proveedor");
+  const listing = linkedListings.find((item) => item.canonicalPath === `/servicios/${provider.id}`) ?? (linkedListings.length === 1 ? linkedListings[0] : undefined);
+  const description = listing?.description || provider.description;
   const providerUrl = provider.website?.startsWith("http") ? provider.website : undefined;
   const providerEmail = provider.email.includes("@") ? provider.email : undefined;
   const categoryLabel = providerCategoryLabel(provider);
@@ -101,7 +106,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
         "@context": "https://schema.org",
         "@type": "LocalBusiness",
         name: provider.businessName,
-        description: provider.description,
+        description,
         areaServed: provider.serviceArea,
         telephone: cleanValue(provider.phone),
         email: providerEmail,
@@ -117,7 +122,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
               <h1 className="page-title m-0">{provider.businessName}</h1>
             </div>
           </div>
-          <p className="lead">{provider.description}</p>
+          <p className="lead">{description}</p>
 
           <div className="mt-5 flex flex-wrap gap-2">
             <TrustBadge level={provider.trustLevel} />
@@ -149,6 +154,16 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
             />
           </section>
 
+          {linkedListings.some((item) => item.id !== listing?.id) ? (
+            <section className="mt-6 card p-5">
+              <h2 className="text-lg font-semibold text-ink">Otros servicios de este proveedor</h2>
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                {linkedListings.filter((item) => item.id !== listing?.id).map((item) => (
+                  <Link key={item.id} href={listingDetailPath(item)} className="rounded-2xl border border-line bg-soft p-4 text-sm font-semibold text-slatecopy hover:text-ink">{item.title}</Link>
+                ))}
+              </div>
+            </section>
+          ) : null}
           {relatedServices.length > 0 ? (
             <section className="mt-6 card p-5">
               <h2 className="text-lg font-semibold text-ink">Servicios relacionados</h2>
@@ -173,7 +188,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
               : "Consulta la web o los datos públicos del proveedor antes de reservar o contratar."}
           </p>
           {childcareProvider ? (
-            <Link href={`/solicitar?item=${provider.id}`} className="btn-primary mt-5 w-full" {...trackingAttrs("contact_started", { item: provider.id, type: "provider", category: provider.category, municipality: provider.municipality })}>
+            <Link href={`/solicitar?item=${listing?.slug ?? provider.id}`} className="btn-primary mt-5 w-full" {...trackingAttrs("contact_started", { item: provider.id, type: "provider", category: provider.category, municipality: provider.municipality })}>
               <MessageCircle size={16} /> Solicitar contacto
             </Link>
           ) : providerUrl ? (
@@ -189,6 +204,11 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
               <Phone size={16} /> Llamar
             </a>
           ) : null}
+          {listing ? <>
+            {!childcareProvider ? <Link href={`/solicitar?item=${listing.slug}`} className="btn-secondary mt-3 w-full" {...trackingAttrs("contact_started", { item: listing.id, type: "listing", category: listing.categoryId, municipality: listing.municipality })}>Contactar mediante Tenlo</Link> : null}
+            <FavoriteButton category={listing.categoryId} className="btn-secondary mt-3 w-full" label="Guardar favorito" municipality={listing.municipality} targetId={listing.id} showLabel />
+            <Link href={`/sugerencias?context=report_listing&item=${listing.slug}`} className="btn-secondary mt-3 w-full">Reportar publicación</Link>
+          </> : null}
           <ShareButton category={provider.category} className="btn-secondary mt-3 w-full" itemId={provider.id} itemType="provider" municipality={provider.municipality} title={provider.businessName} />
           <Link href={`/validar-ficha?tipo=servicio&id=${provider.id}`} className="btn-secondary mt-3 w-full" {...trackingAttrs("claim_started", { item: provider.id, type: "provider" })}>¿Es tu negocio?</Link>
         </aside>

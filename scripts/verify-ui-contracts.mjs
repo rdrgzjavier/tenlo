@@ -137,11 +137,12 @@ assert.match(contactRequestForm, /if \(result\.status === "error"\)\s*\{\s*setSt
 assert.match(contactRequestForm, /role="alert".*href="\/solicitudes"/);
 console.log("OK La solicitud familiar recupera el formulario ante fallos de red o respuesta y no reintenta automáticamente.");
 
-const { schoolListingCanonical } = await import("../src/lib/school-canonical.ts");
+const { schoolListingCanonical, serviceListingCanonical, withCanonicalPaths, listingDetailPath } = await import("../src/lib/school-canonical.ts");
 const auditedSchools = [
   "st-michaels-school-boadilla",
   "colegio-monte-tabor-pozuelo",
-  "colegio-everest-pozuelo"
+  "colegio-everest-pozuelo",
+  "colegio-engage-majadahonda"
 ];
 for (const slug of auditedSchools) {
   const center = { id: `center-${slug}`, slug };
@@ -153,7 +154,41 @@ for (const slug of auditedSchools) {
   assert.equal(schoolListingCanonical({ ...proxy, status: "draft" }, [center]), undefined);
   assert.equal(schoolListingCanonical({ ...proxy, slug: "unrelated-school" }, [center]), undefined);
 }
-console.log("OK Canonicaliza solo las tres copias auditadas y exige su centro equivalente.");
+const service = { id: "p-hanky-sala-1", slug: "hanky-sala-1", userId: "hanky-sala-1", title: "Hanky Sala 1", municipality: "Las Rozas de Madrid", publicationType: "proveedor", status: "published" };
+const business = { id: "hanky-sala-1", userId: "hanky-sala-1", businessName: "Hanky Sala 1", municipality: "Las Rozas de Madrid" };
+assert.equal(serviceListingCanonical(service, [business]), "/servicios/hanky-sala-1");
+assert.equal(serviceListingCanonical(service, [{...business, userId: "another-owner"}]), undefined);
+assert.equal(serviceListingCanonical({...service, publicationType: "comunidad"}, [business]), undefined);
+assert.equal(serviceListingCanonical({...service, status: "draft"}, [business]), undefined);
+assert.equal(serviceListingCanonical({...service, id: "a-different-listing"}, [business]), undefined);
+const sibling = { ...service, id: "p-hanky-sala-2", slug: "hanky-sala-2", title: "Hanky Sala 2" };
+assert.equal(serviceListingCanonical(sibling, [business]), undefined);
+const community = { ...service, id: "a-family-post", slug: "a-family-post", publicationType: "familia" };
+assert.deepEqual(withCanonicalPaths([service, sibling, community], [], [business]).map(listingDetailPath), ["/servicios/hanky-sala-1", "/anuncios/hanky-sala-2", "/anuncios/a-family-post"]);
+const { ageLabel, matchesKnownAge, educationalStageAgeRange } = await import("../src/lib/age-range.ts");
+assert.equal(ageLabel({}), "Pendiente de verificar");
+assert.equal(matchesKnownAge({}, 3, 6), false);
+assert.equal(matchesKnownAge({ recommendedAgeMin: 3 }, 3, 6), false);
+assert.equal(matchesKnownAge({ recommendedAgeMin: 4, recommendedAgeMax: 12 }, 3, 6), true);
+assert.equal(matchesKnownAge({ recommendedAgeMin: 12, recommendedAgeMax: 30 }, 0, 3), false);
+assert.match(ageLabel({ recommendedAgeMin: 3 }), /Desde 3 años/);
+assert.deepEqual(educationalStageAgeRange(["0-3 años", "Infantil", "Primaria"]), { recommendedAgeMin: 0, recommendedAgeMax: 12 });
+assert.deepEqual(educationalStageAgeRange(["FP"]), {});
+assert.deepEqual(educationalStageAgeRange(["Infantil", "ESO"]), {});
+console.log("OK Canónicas solo para copias con identidad exacta; salas separadas y publicaciones familiares conservadas; edades desconocidas no coinciden con filtros.");
+
+const { directoryMode, requirePublicRows } = await import("../src/lib/directory-safety.ts");
+assert.equal(directoryMode("mock", "development", false), "mock");
+assert.equal(directoryMode(undefined, undefined, false), "mock");
+assert.throws(() => directoryMode("mock", "production", true));
+assert.throws(() => directoryMode("supabase", "production", false));
+assert.equal(directoryMode("supabase", "production", true), "supabase");
+assert.throws(() => requirePublicRows({ data: null, error: "timeout" }));
+assert.throws(() => requirePublicRows({ data: [], error: "timeout" }));
+assert.throws(() => requirePublicRows({ data: null, error: null }));
+assert.deepEqual(requirePublicRows({ data: [], error: null }), []);
+assert.deepEqual(requirePublicRows({ data: [{ slug: "real-center" }], error: null }), [{ slug: "real-center" }]);
+console.log("OK Directorio real: ante un fallo no se exponen datos de demostración; catálogo vacío legítimo conservado.");
 
 // Render the family inbox against healthy and failed data reads.
 await import("./qa/verify-family-request-list.mjs");
