@@ -177,5 +177,18 @@ assert.deepEqual(educationalStageAgeRange(["FP"]), {});
 assert.deepEqual(educationalStageAgeRange(["Infantil", "ESO"]), {});
 console.log("OK Canónicas solo para copias con identidad exacta; salas separadas y publicaciones familiares conservadas; edades desconocidas no coinciden con filtros.");
 
+const { directoryMode, requirePublicRows } = await import("../src/lib/directory-safety.ts");
+assert.equal(directoryMode("mock", "development", false), "mock");
+assert.equal(directoryMode(undefined, undefined, false), "mock");
+assert.throws(() => directoryMode("mock", "production", true));
+assert.throws(() => directoryMode("supabase", "production", false));
+assert.equal(directoryMode("supabase", "production", true), "supabase");
+assert.throws(() => requirePublicRows({ data: null, error: "timeout" }));
+assert.throws(() => requirePublicRows({ data: [], error: "timeout" }));
+assert.throws(() => requirePublicRows({ data: null, error: null }));
+assert.deepEqual(requirePublicRows({ data: [], error: null }), []);
+assert.deepEqual(requirePublicRows({ data: [{ slug: "real-center" }], error: null }), [{ slug: "real-center" }]);
+console.log("OK Directorio real: ante un fallo no se exponen datos de demostración; catálogo vacío legítimo conservado.");
+
 // Render the family inbox against healthy and failed data reads.
 await import("./qa/verify-family-request-list.mjs");

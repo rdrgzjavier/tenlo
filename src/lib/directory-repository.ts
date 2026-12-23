@@ -1,5 +1,6 @@
 import "server-only";
 
+import { directoryMode, requirePublicRows } from "@/lib/directory-safety";
 import { withCanonicalPaths } from "@/lib/school-canonical";
 import { educationalStageAgeRange } from "@/lib/age-range";
 import { centerTypeLabel } from "@/lib/display-labels";
@@ -13,7 +14,7 @@ export type DirectorySnapshot = {
   providers: Provider[];
   listings: Listing[];
   source: "mock" | "supabase";
-  fallbackReason?: "not_enabled" | "missing_config" | "query_failed" | "empty_directory";
+  fallbackReason?: "not_enabled";
 };
 
 type CenterRow = {
@@ -244,8 +245,8 @@ function mapService(row: ServiceRow, providerById: Map<string, Provider>): Listi
 }
 
 export async function loadDirectorySnapshot(): Promise<DirectorySnapshot> {
-  if (process.env.DIRECTORY_DATA_SOURCE !== "supabase") return mockSnapshot("not_enabled");
-  if (!hasSupabaseServerConfig()) return mockSnapshot("missing_config");
+  const mode = directoryMode(process.env.DIRECTORY_DATA_SOURCE, process.env.VERCEL_ENV, hasSupabaseServerConfig());
+  if (mode === "mock") return mockSnapshot("not_enabled");
 
   const supabase = createSupabasePublicClient();
   const [centerResult, businessResult, serviceResult] = await Promise.all([
@@ -254,18 +255,14 @@ export async function loadDirectorySnapshot(): Promise<DirectorySnapshot> {
     supabase.rpc("get_public_services"),
   ]);
 
-  if (centerResult.error || businessResult.error || serviceResult.error) return mockSnapshot("query_failed");
-  if (!centerResult.data?.length || !businessResult.data?.length || !serviceResult.data?.length) {
-    return mockSnapshot("empty_directory");
-  }
-
-  const centers = (centerResult.data as CenterRow[]).map(mapCenter);
-  const businesses = businessResult.data as BusinessRow[];
+  const centers = requirePublicRows<CenterRow>(centerResult).map(mapCenter);
+  const businesses = requirePublicRows<BusinessRow>(businessResult);
+  const services = requirePublicRows<ServiceRow>(serviceResult);
   const providers = businesses.map(mapProvider);
   const providerByPublicId = new Map(businesses.map((row, index) => [row.public_id, providers[index]]));
   const listings = [
     ...centers.map(centerListing),
-    ...(serviceResult.data as ServiceRow[]).map((row) => mapService(row, providerByPublicId)),
+    ...services.map((row) => mapService(row, providerByPublicId)),
   ];
 
   return { centers, providers, listings: withCanonicalPaths(listings, centers, providers), source: "supabase" };
