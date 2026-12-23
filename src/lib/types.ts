@@ -12,7 +12,7 @@ export type Center = {
 };
 
 export type Listing = {
-  id: string; slug: string; userId: string; categoryId: string; centerId?: string; title: string; description: string; municipality: string; area: string; recommendedAgeMin?: number; recommendedAgeMax?: number; price?: number; priceLabel?: string; condition?: "nuevo" | "usado" | "buen estado"; availability?: string; acceptsRequests?: boolean; sourceName?: string; sourceUrl?: string; lastReviewed?: string; verificationStatus?: string; isPublicInformation?: boolean; publicationType: "familia" | "proveedor" | "centro" | "comunidad"; status: ModerationStatus; verified: boolean; trustLevel: TrustLevel; image?: string; tags: string[]; details: Record<string, string>;
+  id: string; slug: string; userId: string; categoryId: string; canonicalPath?: string; centerId?: string; title: string; description: string; municipality: string; area: string; recommendedAgeMin?: number; recommendedAgeMax?: number; price?: number; priceLabel?: string; condition?: "nuevo" | "usado" | "buen estado"; availability?: string; acceptsRequests?: boolean; sourceName?: string; sourceUrl?: string; lastReviewed?: string; verificationStatus?: string; isPublicInformation?: boolean; publicationType: "familia" | "proveedor" | "centro" | "comunidad"; status: ModerationStatus; verified: boolean; trustLevel: TrustLevel; image?: string; tags: string[]; details: Record<string, string>;
 };
 
 export type Provider = {

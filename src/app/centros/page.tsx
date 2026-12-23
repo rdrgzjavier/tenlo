@@ -9,8 +9,8 @@ import { loadDirectorySnapshot } from "@/lib/directory-repository";
 import { municipalities } from "@/lib/mock-data";
 
 export const metadata: Metadata = {
-  title: "Centros educativos en Madrid noroeste para familias",
-  description: "Fichas informativas de colegios y centros educativos en Las Rozas, Majadahonda, Pozuelo y Boadilla, sin rankings agresivos ni datos de menores.",
+  title: "Colegios y escuelas infantiles en Madrid noroeste | Tenlo",
+  description: "Consulta colegios públicos, concertados, privados y escuelas infantiles de Las Rozas, Majadahonda, Pozuelo y Boadilla: etapas, ubicación y contacto.",
   alternates: { canonical: "/centros" },
   openGraph: {
     title: "Centros educativos en Madrid noroeste | Tenlo",

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { withCanonicalPaths } from "@/lib/school-canonical";
+import { educationalStageAgeRange } from "@/lib/age-range";
 import { centerTypeLabel } from "@/lib/display-labels";
 import { centers as mockCenters, listings as mockListings, providers as mockProviders } from "@/lib/mock-data";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
@@ -88,7 +90,7 @@ function mockSnapshot(fallbackReason: DirectorySnapshot["fallbackReason"]): Dire
   return {
     centers: mockCenters,
     providers: mockProviders,
-    listings: mockListings,
+    listings: withCanonicalPaths(mockListings, mockCenters, mockProviders),
     source: "mock",
     fallbackReason,
   };
@@ -182,6 +184,7 @@ function centerListing(center: Center): Listing {
     description: center.description,
     municipality: center.municipality,
     area: center.municipality,
+    ...educationalStageAgeRange(center.stages),
     priceLabel: "Consultar",
     availability: "Ficha pública",
     sourceName: center.source,
@@ -265,6 +268,6 @@ export async function loadDirectorySnapshot(): Promise<DirectorySnapshot> {
     ...(serviceResult.data as ServiceRow[]).map((row) => mapService(row, providerByPublicId)),
   ];
 
-  return { centers, providers, listings, source: "supabase" };
+  return { centers, providers, listings: withCanonicalPaths(listings, centers, providers), source: "supabase" };
 }
 

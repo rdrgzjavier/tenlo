@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { ExternalLink, Mail, Phone } from "lucide-react";
 import AnalyticsViewEvent from "@/components/AnalyticsViewEvent";
 import { TrustBadge } from "@/components/Badge";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import FavoriteButton from "@/components/FavoriteButton";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import InformationTraceability from "@/components/InformationTraceability";
 import JsonLd from "@/components/JsonLd";
@@ -30,16 +31,18 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const canonical = schoolProfileCanonical(center);
   return {
     title: `${center.name} en ${center.municipality} | Tenlo`,
-    alternates: canonical ? { canonical } : undefined,
-    description: `${center.name}: ${centerTypeLabel(center.type)}, etapas ${center.stages.join(", ")}, servicios ${center.services.slice(0, 3).join(", ")}. Ficha pública para familias.`
+    alternates: { canonical },
+    description: `${center.name} en ${center.municipality}: ${centerTypeLabel(center.type).toLowerCase()}, ${center.stages.join(", ")}. Consulta su ubicación, datos de contacto y oferta educativa.`
   };
 }
 
 export default async function CenterDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { centers } = await loadDirectorySnapshot();
+  const { centers, listings } = await loadDirectorySnapshot();
   const center = centers.find((item) => item.id === slug || item.slug === slug);
   if (!center) notFound();
+  if (slug !== center.slug) permanentRedirect(schoolProfileCanonical(center));
+  const listing = listings.find((item) => item.canonicalPath === schoolProfileCanonical(center));
 
   const centerUrl = center.website?.startsWith("http") ? center.website : undefined;
   const centerEmail = center.email.includes("@") ? center.email : undefined;
@@ -95,9 +98,9 @@ export default async function CenterDetailPage({ params }: { params: Promise<{ s
             ["Teléfono", cleanValue(center.phone)]
           ]} />
           <InfoBlock title="Oferta educativa" items={[
-            ["Etapas", center.stages.join(", ")],
-            ["Idiomas", center.languages.join(", ")],
-            ["Servicios", center.services.join(", ")]
+            ["Etapas", center.stages.join(", ") || "No consta"],
+            ["Idiomas", center.languages.join(", ") || "Pendiente de verificar"],
+            ["Servicios", center.services.join(", ") || "Pendiente de verificar"]
           ]} />
           <InformationTraceability
             sourceName={center.source}
@@ -121,6 +124,11 @@ export default async function CenterDetailPage({ params }: { params: Promise<{ s
           {centerEmail ? (
             <a href={`mailto:${centerEmail}`} className="btn-secondary mt-3 w-full" {...trackingAttrs("contact_email_clicked", { item: center.id, type: "center", category: "centros", municipality: center.municipality })}><Mail size={16} /> Email</a>
           ) : null}
+          {listing ? <>
+            <Link href={`/solicitar?item=${listing.slug}`} className="btn-secondary mt-3 w-full" {...trackingAttrs("contact_started", { item: listing.id, type: "listing", category: "centros", municipality: center.municipality })}>Contactar mediante Tenlo</Link>
+            <FavoriteButton category="centros" className="btn-secondary mt-3 w-full" label="Guardar favorito" municipality={center.municipality} targetId={listing.id} showLabel />
+            <Link href={`/sugerencias?context=report_listing&item=${listing.slug}`} className="btn-secondary mt-3 w-full">Reportar publicación</Link>
+          </> : null}
           <ShareButton category="centros" className="btn-secondary mt-3 w-full" itemId={center.id} itemType="center" municipality={center.municipality} title={center.name} />
           <div className="my-5 border-t border-line" />
           <h2 className="subsection-title text-ink">¿Representas este centro?</h2>

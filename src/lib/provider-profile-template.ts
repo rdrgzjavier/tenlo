@@ -1,3 +1,4 @@
+import { ageLabel } from "./age-range";
 import type { Listing, Provider } from "@/lib/types";
 
 export type ProviderField = { label: string; value: string };
@@ -35,6 +36,7 @@ export function providerTemplateLabel(provider: Provider) {
 
 export function providerProfileSections(provider: Provider, listing?: Listing): ProviderSection[] {
   const details = listing?.details ?? {};
+  const knownAge = listing ? ageLabel(listing) : undefined;
   const common: ProviderSection[] = [
     {
       title: "Información esencial",
@@ -51,7 +53,7 @@ export function providerProfileSections(provider: Provider, listing?: Listing): 
     activities: [{
       title: "Actividad",
       fields: [
-        { label: "Edades", value: value(details.Edades) },
+        { label: "Edades", value: value(details.Edades ?? knownAge) },
         { label: "Horarios", value: value(details.Horario ?? listing?.availability) },
         { label: "Precio", value: value(listing?.priceLabel) },
         { label: "Plazas disponibles", value: value(details.Plazas) },
@@ -63,7 +65,7 @@ export function providerProfileSections(provider: Provider, listing?: Listing): 
       title: "Actividad deportiva",
       fields: [
         { label: "Disciplina", value: value(details.Disciplina ?? provider.category) },
-        { label: "Edades y niveles", value: value(details.Edades) },
+        { label: "Edades y niveles", value: value(details.Edades ?? knownAge) },
         { label: "Instalaciones", value: value(details.Instalaciones) },
         { label: "Horarios", value: value(details.Horario ?? listing?.availability) },
         { label: "Precio", value: value(listing?.priceLabel) },
@@ -74,7 +76,7 @@ export function providerProfileSections(provider: Provider, listing?: Listing): 
       title: "Clases y aprendizaje",
       fields: [
         { label: "Materias o idiomas", value: value(details.Materias ?? provider.category) },
-        { label: "Etapas y niveles", value: value(details.Edades) },
+        { label: "Etapas y niveles", value: value(details.Edades ?? knownAge) },
         { label: "Formato", value: value(details.Modalidad) },
         { label: "Tamaño de grupo", value: value(details.Grupos) },
         { label: "Horarios", value: value(details.Horario ?? listing?.availability) },
@@ -85,7 +87,7 @@ export function providerProfileSections(provider: Provider, listing?: Listing): 
       title: "Campamento o día sin cole",
       fields: [
         { label: "Fechas", value: value(details.Fechas) },
-        { label: "Edades", value: value(details.Edades) },
+        { label: "Edades", value: value(details.Edades ?? knownAge) },
         { label: "Horario", value: value(details.Horario ?? listing?.availability) },
         { label: "Comedor", value: value(details.Comedor) },
         { label: "Precio", value: value(listing?.priceLabel) },
@@ -96,7 +98,7 @@ export function providerProfileSections(provider: Provider, listing?: Listing): 
       title: "Atención y especialidades",
       fields: [
         { label: "Especialidades", value: value(details.Especialidades) },
-        { label: "Personas atendidas", value: value(details.Edades) },
+        { label: "Personas atendidas", value: value(details.Edades ?? knownAge) },
         { label: "Modalidad", value: value(details.Modalidad) },
         { label: "Colegiación o acreditación", value: value(details.Colegiación) },
         { label: "Primera consulta", value: value(details["Primera consulta"]) },

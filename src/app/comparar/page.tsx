@@ -1,3 +1,5 @@
+import { ageLabel } from "@/lib/age-range";
+import { listingDetailPath } from "@/lib/school-canonical";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
@@ -11,13 +13,6 @@ export const metadata: Metadata = {
   description: "Compara servicios y centros guardados con criterios homogéneos.",
   robots: { index: false, follow: false }
 };
-
-function ageLabel(min?: number, max?: number) {
-  if (min === undefined && max === undefined) return "Pendiente de verificar";
-  if (min !== undefined && max !== undefined) return `${min}-${max} años`;
-  if (min !== undefined) return `Desde ${min} años`;
-  return `Hasta ${max} años`;
-}
 
 export default async function ComparePage({ searchParams }: { searchParams: Promise<{ ids?: string }> }) {
   const { ids = "" } = await searchParams;
@@ -42,7 +37,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     { label: "Categoría", value: (item: (typeof options)[number]) => item.categoryId },
     { label: "Municipio", value: (item: (typeof options)[number]) => item.municipality || "Pendiente de verificar" },
     { label: "Zona de servicio", value: (item: (typeof options)[number]) => item.area || "Pendiente de verificar" },
-    { label: "Edad recomendada", value: (item: (typeof options)[number]) => ageLabel(item.recommendedAgeMin, item.recommendedAgeMax) },
+    { label: "Edad recomendada", value: (item: (typeof options)[number]) => ageLabel(item) },
     { label: "Precio", value: (item: (typeof options)[number]) => item.priceLabel || (item.price !== undefined ? `${item.price} €` : "Pendiente de verificar") },
     { label: "Disponibilidad", value: (item: (typeof options)[number]) => item.availability || "Pendiente de verificar" },
     { label: "Confianza", value: (item: (typeof options)[number]) => trustLevelLabel(item.trustLevel) },
@@ -75,7 +70,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
               <th className="p-4 text-sm font-bold text-ink">Siguiente paso</th>
               {options.map((item) => (
                 <td key={item.id} className="p-4">
-                  <Link className="btn-primary w-full" href={`/anuncios/${item.slug}`}><CheckCircle2 size={17} aria-hidden />Ver ficha</Link>
+                  <Link className="btn-primary w-full" href={listingDetailPath(item)}><CheckCircle2 size={17} aria-hidden />Ver ficha</Link>
                 </td>
               ))}
             </tr>

@@ -1,3 +1,4 @@
+import { matchesKnownAge } from "@/lib/age-range";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Filters from "@/components/Filters";
@@ -103,9 +104,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       if (!needleGroups.every((group) => group.some((needle) => haystack.includes(needle)))) return false;
     }
     if (selected.edad && typeof ageMin === "number" && typeof ageMax === "number") {
-      const listingMin = listing.recommendedAgeMin ?? 0;
-      const listingMax = listing.recommendedAgeMax ?? 18;
-      if (listingMax < ageMin || listingMin > ageMax) return false;
+      if (!matchesKnownAge(listing, ageMin, ageMax)) return false;
     }
     if (selected.precio === "gratis" && listing.price !== 0 && !listing.priceLabel?.toLowerCase().includes("gratis")) return false;
     if (selected.precio === "25" && (listing.price === undefined || listing.price > 25)) return false;
@@ -180,6 +179,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               <SaveSearchButton category={selected.categoria} categoryLabel={selectedCategoryLabel} municipality={selected.municipio} query={selected.tag} />
             </div>
           ) : null}
+          {selected.edad ? <p className="mb-4 text-sm text-muted">El filtro por edad solo incluye servicios con un intervalo documentado y centros por etapas educativas orientativas. Otras fichas pueden admitir esas edades; consulta sus condiciones sin este filtro.</p> : null}
           {hasOnlyUnconfirmedProviders ? (
             <div className="mb-4 rounded-2xl border border-line bg-soft p-4 text-sm leading-6 text-slatecopy" role="status">
               Hay opciones informativas, pero estos proveedores todavía no han confirmado que acepten solicitudes desde Tenlo. Puedes consultar sus fichas y canales públicos mientras completamos el piloto.
