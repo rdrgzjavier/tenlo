@@ -108,7 +108,7 @@ export default function ListingCard({ listing, searchPosition }: { listing: List
           <p className="mt-2 flex items-center gap-1.5 text-slatecopy"><MapPin size={15} className="text-ink" aria-hidden />{listing.municipality}</p>
         </div>
         <dl className="mt-4 grid gap-2 text-sm text-slatecopy">
-          <div className="flex justify-between gap-3"><dt>{isChildcareListing(listing) ? "Edades" : "Edad"}</dt><dd className="font-medium text-ink">{ageLabel(listing)}</dd></div>
+          {listing.categoryId !== "centros" ? <div className="flex justify-between gap-3"><dt>{isChildcareListing(listing) ? "Edades" : "Edad"}</dt><dd className="font-medium text-ink">{ageLabel(listing)}</dd></div> : null}
           <div className="flex justify-between gap-3"><dt>Precio</dt><dd className="font-medium text-ink">{listing.priceLabel ?? (listing.price ? `${listing.price} €` : "Consultar")}</dd></div>
         </dl>
         <div className="mt-auto flex flex-wrap gap-2 pt-5">

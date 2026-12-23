@@ -37,7 +37,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     { label: "Categoría", value: (item: (typeof options)[number]) => item.categoryId },
     { label: "Municipio", value: (item: (typeof options)[number]) => item.municipality || "Pendiente de verificar" },
     { label: "Zona de servicio", value: (item: (typeof options)[number]) => item.area || "Pendiente de verificar" },
-    { label: "Edad recomendada", value: (item: (typeof options)[number]) => ageLabel(item) },
+    { label: "Etapas educativas / edad orientativa", value: (item: (typeof options)[number]) => item.categoryId === "centros" ? (item.details.Etapas || "Pendiente de verificar") : ageLabel(item) },
     { label: "Precio", value: (item: (typeof options)[number]) => item.priceLabel || (item.price !== undefined ? `${item.price} €` : "Pendiente de verificar") },
     { label: "Disponibilidad", value: (item: (typeof options)[number]) => item.availability || "Pendiente de verificar" },
     { label: "Confianza", value: (item: (typeof options)[number]) => trustLevelLabel(item.trustLevel) },
