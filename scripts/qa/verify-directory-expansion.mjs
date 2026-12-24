@@ -13,7 +13,7 @@ async function moduleFrom(path, mocks = {}) {
     jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true
   }});
   const exports = {};
-  vm.runInNewContext(outputText, { exports, require: (id) => mocks[id] ?? require(id), Intl, Date });
+  vm.runInNewContext(outputText, { exports, require: (id) => mocks[id] ?? require(id), Intl, Date, URLSearchParams, URL });
   return exports;
 }
 const taxonomy = await moduleFrom("src/lib/mock-data.ts", {
@@ -75,7 +75,8 @@ directory = snapshot;
 const age = await moduleFrom("src/lib/age-range.ts");
 const intents = await moduleFrom("src/lib/search-intent.ts");
 const searchRoute = await moduleFrom("src/app/buscar/page.tsx", {
-  "next/link": nextLink, "@/components/Filters": filters, "@/components/ListingCard": listingCard,
+  "next/link": nextLink, "next/navigation": { redirect: url => { throw Error(`Redirect: ${url}`); } },
+  "@/components/Filters": filters, "@/components/ListingCard": listingCard,
   "@/components/LoadMoreGrid": pass, "@/components/ResponsiveFilterPanel": pass,
   "@/components/SearchEventRecorder": () => null, "@/components/SaveSearchButton": () => null,
   "@/components/ValidatedSearchForm": pass, "@/lib/directory-repository": { loadDirectorySnapshot: async () => directory },
@@ -86,7 +87,13 @@ const renderSearch = async searchParams => renderToStaticMarkup(await searchRout
 const all = await renderSearch({ categoria: "salud-bienestar" });
 assert.match(all, /135 resultados/);
 assert.equal((all.match(/data-qa-listing=/g) || []).length, health.length, "Los resultados no se deben recortar antes del control Cargar más");
-const specific = await renderSearch({ categoria: "salud-bienestar", municipio: zones[0], tag: "psicólogo" });
+const specific = await renderSearch({ categoria: "salud-bienestar", municipio: zones[0], tag: "psicologia" });
+await assert.rejects(() => renderSearch({ tag: "psicólogo QA_PRIVATE_MARKER", municipio: zones[0] }), error => error.message.includes("categoria=salud-bienestar") && error.message.includes("tag=psicologia") && !error.message.includes("QA_PRIVATE_MARKER"));
+const sanitized = intents.sanitizeHealthSearchParams(new URLSearchParams("tag=logopeda+QA_PRIVATE_MARKER&unexpected=QA_PRIVATE_MARKER"));
+assert.equal(sanitized.toString(), "categoria=salud-bienestar&tag=logopedia");
+assert.equal(intents.sanitizeHealthSearchParams(new URLSearchParams("tag=natacion")), null);
+assert.equal(intents.healthAnalyticsUrl("https://tenlo.es/buscar?tag=logopeda+QA_PRIVATE_MARKER"), "https://tenlo.es/buscar");
+assert.equal(intents.healthAnalyticsUrl("https://tenlo.es/buscar?tag=natacion"), undefined);
 assert.equal((specific.match(/data-qa-listing=/g) || []).length, health.filter(s => s.municipality === zones[0]).length);
 assert.doesNotMatch(specific, /data-qa-listing="ficha-/);
 const schoolsHTML = await renderSearch({ categoria: "centros", tipo: "publico" });
@@ -120,11 +127,14 @@ assert.equal((await localRoute.generateMetadata({ params: localParams })).robots
 assert(!(await sitemap.default()).some(row => row.url === "https://tenlo.es/categoria/salud-bienestar"));
 
 const template = await moduleFrom("src/lib/provider-profile-template.ts", { "./age-range": age });
-const support = { category: "Apoyo familiar", businessName: "QA Orientación", tags: [], municipality: zones[0], serviceArea: zones[0] };
+const support = { category: "Apoyo familiar", businessName: "QA Orientación", tags: ["Orientación"], municipality: zones[0], serviceArea: zones[0] };
 const mental = { ...support, category: "Psicología infantil" };
 assert.equal(template.providerTemplateLabel(support), "Apoyo y orientación familiar");
+assert.equal(template.providerTemplateLabel({ ...support, tags: ["Psicología"] }), "Apoyo y orientación familiar");
 assert.equal(template.providerTemplateLabel(mental), "Salud mental y bienestar familiar");
 assert(!template.providerProfileSections(support).some(section => section.fields.some(field => field.label === "Colegiación o acreditación")));
 assert.match(await read("src/app/page.tsx"), /name: "Salud y bienestar", href: "\/categoria\/salud-bienestar"/);
+assert.match(await read("src/components/ValidatedSearchForm.tsx"), /tag.value = health.tag \?\? ""/);
+assert.match(await read("src/components/SaveSearchButton.tsx"), /const safeParams = healthParams \?\? searchParams/);
 assert.match(await read("src/components/SearchEventRecorder.tsx"), /const safeQuery = healthSearch \? null : privacySafeQuery\(query\)/);
 console.log("PASS: categorías, menú, 135 recursos, filtro de centro real, categoría local, sitemap, noindex vacío y privacidad básica de búsqueda sanitaria.");

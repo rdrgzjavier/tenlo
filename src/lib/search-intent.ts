@@ -36,7 +36,7 @@ const textRules: Array<{ intent: SearchIntentId; patterns: RegExp[] }> = [
   {
     intent: "health",
     patterns: [
-      /\b(psicolog|psiquiatr|terapi|salud mental|ansiedad|tdah|logoped|dentist|dental|ortodon|fisioter|nutricion)\w*/
+      /\b(psicolog|psiquiatr|terapi|salud mental|ansiedad|tdah|logoped|dentist|dental|odontolog|ortodon|fisioter|nutricion|orientacion familiar|apoyo familiar|atencion temprana)\w*/
     ]
   },
   {
@@ -101,4 +101,62 @@ export function classifySearchIntent(query?: string | null, vertical?: string | 
   if (normalizedVertical === "other_services") return "other_services";
 
   return "unclassified";
+}
+
+
+// Health search text may contain sensitive details about a child. Only these
+// generic service terms are permitted in navigable/saved health criteria.
+// Multiple different specialities fall back to the full category.
+export function healthSearchCriteria(query?: string | null, category?: string | null) {
+  if (category !== "salud-bienestar" && classifySearchIntent(query) !== "health") return null;
+  const normalized = comparable(query);
+  const terms: Array<[RegExp, string]> = [
+    [/\b(psicolog|psiquiatr)\w*/, "psicologia"],
+    [/\blogoped\w*/, "logopedia"],
+    [/\b(orientacion familiar|apoyo familiar|atencion temprana)\b/, "familiar"],
+    [/\b(dentist|dental|odontolog|ortodon)\w*/, "dental"],
+    [/\bfisioter\w*/, "fisioterapia"],
+    [/\bnutricion\w*/, "nutricion"]
+  ];
+  const matched = terms.filter(([pattern]) => pattern.test(normalized)).map(([, term]) => term);
+  // "familiar" is safe and idempotent when already in the health category.
+  if (normalized === "familiar" && category === "salud-bienestar") matched.push("familiar");
+  return { category: "salud-bienestar", tag: matched.length === 1 ? matched[0] : null };
+}
+
+export function sanitizeHealthSearchParams(params: URLSearchParams) {
+  const criteria = healthSearchCriteria(params.get("tag") ?? params.get("q"), params.get("categoria"));
+  if (!criteria) return null;
+  const safe = new URLSearchParams();
+  safe.set("categoria", criteria.category);
+  if (criteria.tag) safe.set("tag", criteria.tag);
+  // Explicit search filters only; no arbitrary additional query parameters.
+  const allowed: Record<string, string[]> = {
+    municipio: ["Las Rozas de Madrid", "Majadahonda", "Pozuelo de Alarcón", "Boadilla del Monte"],
+    edad: ["0-3", "3-6", "6-12", "12-18"],
+    precio: ["gratis", "25", "75", "mas-75"],
+    tipo: ["proveedor"],
+    verificado: ["1"],
+    disponibilidad: ["semana", "tardes", "fin-semana", "plazas"],
+    region: ["madrid"]
+  };
+  for (const [key, values] of Object.entries(allowed)) {
+    const value = params.get(key);
+    if (value && values.includes(value)) safe.set(key, value);
+  }
+  const searchId = params.get("search_id");
+  if (searchId && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(searchId)) safe.set("search_id", searchId);
+  return safe;
+}
+
+// Do not allow raw health-search URLs in explicit first-party tracking payloads.
+export function healthAnalyticsUrl(value: string) {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    if (url.pathname === "/buscar" && sanitizeHealthSearchParams(url.searchParams)) return `${url.origin}${url.pathname}`;
+  } catch {
+    // Invalid browser URL; no override.
+  }
+  return undefined;
 }

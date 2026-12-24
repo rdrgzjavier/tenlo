@@ -15,6 +15,8 @@ function value(input?: string | number | null) {
 
 function verticalFor(provider: Provider) {
   const text = [provider.category, provider.businessName, ...provider.tags].join(" ").toLowerCase();
+  const identity = [provider.category, provider.businessName].join(" ").toLowerCase();
+  if (/apoyo familiar|orientaci[oó]n familiar|atenci[oó]n a (las )?familias|apoyo a las familias/.test(identity)) return "family-support";
   if (/dental|odont/.test(text)) return "dental";
   if (/psic|salud mental|logoped/.test(text)) return "mental-health";
   if (/apoyo familiar|orientaci[oó]n familiar|atenci[oó]n a familias|bienestar/.test(text)) return "family-support";

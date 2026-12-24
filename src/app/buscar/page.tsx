@@ -10,7 +10,8 @@ import SaveSearchButton from "@/components/SaveSearchButton";
 import ValidatedSearchForm from "@/components/ValidatedSearchForm";
 import { loadDirectorySnapshot } from "@/lib/directory-repository";
 import { categories, municipalities } from "@/lib/mock-data";
-import { classifySearchIntent } from "@/lib/search-intent";
+import { classifySearchIntent, healthSearchCriteria, sanitizeHealthSearchParams } from "@/lib/search-intent";
+import { redirect } from "next/navigation";
 import { trackingAttrs } from "@/lib/analytics";
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -63,7 +64,8 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 
   let title = "Buscar recursos para familias en Madrid noroeste | Tenlo";
   const categoryLabel = categories.find((category) => category.id === cat)?.name ?? cat;
-  if (categoryLabel && mun) title = `${categoryLabel} en ${mun} | Tenlo`;
+  if (healthSearchCriteria(tag, cat)) title = municipalities.some((municipality) => municipality.name === mun) ? `Salud y bienestar en ${mun} | Tenlo` : "Salud y bienestar para familias | Tenlo";
+  else if (categoryLabel && mun) title = `${categoryLabel} en ${mun} | Tenlo`;
   else if (categoryLabel) title = `${categoryLabel} para familias | Tenlo`;
   else if (mun) title = `Recursos para familias en ${mun} | Tenlo`;
   else if (tag) title = classifySearchIntent(tag) === "health" ? "Salud y bienestar para familias | Tenlo" : `${tag} cerca del colegio | Tenlo`;
@@ -82,6 +84,17 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const resolvedSearchParams = await searchParams;
+  const rawCriteria = new URLSearchParams(Object.entries(resolvedSearchParams).flatMap(([key, raw]) => {
+    const values = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw];
+    return values.map((value): [string, string] => [key, value]);
+  }));
+  const safeHealthCriteria = sanitizeHealthSearchParams(rawCriteria);
+  if (safeHealthCriteria) {
+    // Canonicalize before rendering or analytics mount, also for old links.
+    rawCriteria.sort();
+    safeHealthCriteria.sort();
+    if (rawCriteria.toString() !== safeHealthCriteria.toString()) redirect(`/buscar?${safeHealthCriteria}`);
+  }
   const { listings, centers } = await loadDirectorySnapshot();
   const selected = {
     categoria: value(resolvedSearchParams, "categoria"),
@@ -155,7 +168,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       <p className="label">Marketplace local moderado</p>
       <h1 className="page-title">{selected.region === "madrid" ? "Oferta para familias en Madrid" : "Buscar recursos"}</h1>
       <p className="lead">Encuentra publicaciones y servicios alrededor del centro, filtrados por zona y necesidades familiares no identificativas.</p>
-      {selected.categoria === "salud-bienestar" || classifySearchIntent(selected.tag) === "health" ? <p className="mt-2 text-sm text-muted">Busca por especialidad o municipio, sin escribir datos personales, síntomas ni información clínica de menores. Contacta directamente con la entidad para valorar la atención.</p> : null}
+      <p className="mt-2 text-sm text-muted">Busca por servicio o especialidad, sin escribir datos personales, síntomas ni información clínica de menores.{selected.categoria === "salud-bienestar" ? " Contacta directamente con la entidad para valorar la atención." : ""}</p>
       <ValidatedSearchForm className="card mt-8 grid gap-3 p-4 md:grid-cols-[1fr_0.72fr_0.72fr_auto]" message="Escribe qué buscas o selecciona una zona o categoría." trackingEvent="search_started" trackingPlacement="search_page">
         <label className="field-label">Qué buscas<input name="tag" defaultValue={selected.tag ?? ""} className="field font-normal placeholder:text-muted" placeholder="Actividad, servicio o nombre" /></label>
         <label className="field-label">Zona<select name="municipio" defaultValue={selected.municipio ?? ""} className="field font-normal"><option value="">Todas las zonas</option>{municipalities.map((municipality) => <option key={municipality.id} value={municipality.name}>{municipality.name}</option>)}</select></label>
