@@ -48,6 +48,7 @@ export default async function CentersPage() {
         trackingEvent="filter_applied"
         trackingPlacement="centers_filters"
       >
+        <input type="hidden" name="categoria" value="centros" />
         <div className="filter-control">
           <Search size={18} className="text-muted" />
           <input name="tag" aria-label="Buscar centros por nombre o zona" placeholder="Busca por nombre o zona..." className="filter-input" />

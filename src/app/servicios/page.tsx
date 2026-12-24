@@ -15,7 +15,7 @@ import type { Listing, Provider } from "@/lib/types";
 
 export const metadata: Metadata = {
   title: "Servicios para familias en Las Rozas, Majadahonda, Pozuelo y Boadilla",
-  description: "Directorio local de clases particulares, extraescolares, campamentos, canguros profesionales, uniformes, libros y recursos familiares en Madrid noroeste.",
+  description: "Directorio local de clases particulares, extraescolares, campamentos, salud y bienestar, canguros profesionales, uniformes, libros y recursos familiares en Madrid noroeste.",
   alternates: { canonical: "/servicios" },
   openGraph: {
     title: "Servicios para familias en Madrid noroeste | Tenlo",
@@ -45,6 +45,7 @@ function providerCategoryLabel(provider: Provider) {
 
 const situations = [
   { text: "Busco apoyo escolar cerca del cole", href: "/buscar?tag=clases-particulares" },
+  { text: "Busco psicología, logopedia u orientación familiar", href: "/buscar?categoria=salud-bienestar" },
   { text: "Necesito campamento en días sin cole", href: "/buscar?tag=campamentos" },
   { text: "Quiero encontrar extraescolares en mi zona", href: "/buscar?tag=extraescolares" },
   { text: "Necesito una sala para un cumpleaños", href: "/buscar?tag=salas%20multiusos" },

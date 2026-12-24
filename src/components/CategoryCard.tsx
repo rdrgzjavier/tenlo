@@ -8,6 +8,7 @@ const icons = {
   "clases-particulares": GraduationCap,
   canguros: Baby,
   extraescolares: LandPlot,
+  "salud-bienestar": HeartHandshake,
   centros: School
 };
 

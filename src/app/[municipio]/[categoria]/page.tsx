@@ -21,7 +21,11 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const category = categories.find((item) => item.slug === resolvedParams.categoria);
   if (!municipality || !category) return { title: "Tenlo" };
 
+  const hasHealthListings = category.id === "salud-bienestar"
+    ? (await loadDirectorySnapshot()).listings.some((listing) => listing.categoryId === category.id && listing.municipality === municipality.name && listing.status === "published")
+    : true;
   return {
+    ...(category.id === "salud-bienestar" ? { robots: { index: hasHealthListings, follow: true } } : {}),
     title: `${category.name} en ${municipality.name} | Tenlo`,
     description: `${category.seoDescription} Resultados locales para familias en ${municipality.name}.`,
     alternates: { canonical: `/${municipality.slug}/${category.slug}` },

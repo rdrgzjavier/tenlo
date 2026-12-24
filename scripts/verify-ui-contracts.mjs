@@ -192,3 +192,4 @@ console.log("OK Directorio real: ante un fallo no se exponen datos de demostraci
 
 // Render the family inbox against healthy and failed data reads.
 await import("./qa/verify-family-request-list.mjs");
+await import("./qa/verify-directory-expansion.mjs");

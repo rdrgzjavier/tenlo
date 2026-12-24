@@ -35,7 +35,7 @@ const heroImage = "/images/tenlo-home-hero.webp";
 
 export const metadata: Metadata = {
   title: "Tenlo | Servicios, centros y recursos para familias en Madrid noroeste",
-  description: "Encuentra actividades, apoyo escolar, campamentos, uniformes, canguros, centros educativos y recursos locales para familias de Las Rozas, Majadahonda, Pozuelo y Boadilla.",
+  description: "Encuentra actividades, apoyo escolar, campamentos, salud y bienestar, uniformes, canguros, centros educativos y recursos locales para familias de Las Rozas, Majadahonda, Pozuelo y Boadilla.",
   alternates: { canonical: "/" },
   openGraph: {
     title: "Tenlo | Servicios, centros y recursos para familias en Madrid noroeste",
@@ -53,7 +53,7 @@ const benefits = [
 const homeCategories = [
   { name: "Apoyo escolar", href: "/categoria/clases-particulares", Icon: BookOpen, color: "text-ink" },
   { name: "Actividades extraescolares", href: "/categoria/extraescolares", Icon: Sparkles, color: "text-coral" },
-  { name: "Salud y bienestar", href: "/servicios", Icon: Heart, color: "text-sage" },
+  { name: "Salud y bienestar", href: "/categoria/salud-bienestar", Icon: Heart, color: "text-sage" },
   { name: "Tecnología y clases online", href: "/buscar?tag=tecnologia", Icon: Monitor, color: "text-ink" },
   { name: "Transporte escolar", href: "/buscar?tag=transporte", Icon: Bus, color: "text-petrol" },
   { name: "Campamentos y vacaciones", href: "/categoria/extraescolares", Icon: Sparkles, color: "text-ink" },
