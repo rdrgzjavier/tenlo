@@ -1,4 +1,5 @@
 import { verticalIdForCategory } from "@/lib/verticals";
+import { healthAnalyticsUrl } from "@/lib/search-intent";
 import { municipalityIdForName } from "@/lib/municipalities";
 
 export type TrackingAction =
@@ -212,18 +213,26 @@ export function sendTrackingPayload(payload: Record<string, unknown>) {
   if (typeof payload.event !== "string") return;
   const { event, event_id, event_timestamp, schema_version, ...params } = payload;
   const safeParams = Object.fromEntries(sanitizeTrackingEntries(Object.entries(params)));
+  const sanitizedLocation = healthAnalyticsUrl(window.location?.href ?? "");
+  const sanitizedReferrer = healthAnalyticsUrl(document.referrer ?? "");
+  const safePage = {
+    ...(sanitizedLocation ? { page_location: sanitizedLocation } : {}),
+    ...(sanitizedReferrer ? { page_referrer: sanitizedReferrer } : {})
+  };
   window.dataLayer?.push({
     event,
     event_id,
     event_timestamp,
     schema_version,
-    ...safeParams
+    ...safeParams,
+    ...safePage
   });
   window.gtag?.("event", event, {
     send_to: ga4MeasurementId,
     event_id,
     schema_version,
-    ...safeParams
+    ...safeParams,
+    ...safePage
   });
 
   if (event !== "provider_impression") persistDirectoryEvents([payload]);

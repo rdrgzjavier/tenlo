@@ -16,6 +16,9 @@ import { loadDirectorySnapshot } from "@/lib/directory-repository";
 import { schoolProfileCanonical } from "@/lib/school-canonical";
 import { centerTypeLabel, religiousCharacterLabel, uniqueDisplayTags } from "@/lib/display-labels";
 
+// The public catalog changes independently of app deployments.
+export const revalidate = 3600;
+
 const centerFallbackImage = "https://images.pexels.com/photos/5212320/pexels-photo-5212320.jpeg?auto=compress&cs=tinysrgb&w=1600";
 
 export async function generateStaticParams() {

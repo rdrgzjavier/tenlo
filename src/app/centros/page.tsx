@@ -8,6 +8,9 @@ import { absoluteUrl } from "@/lib/site";
 import { loadDirectorySnapshot } from "@/lib/directory-repository";
 import { municipalities } from "@/lib/mock-data";
 
+// The public catalog changes independently of app deployments.
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   title: "Colegios y escuelas infantiles en Madrid noroeste | Tenlo",
   description: "Consulta colegios públicos, concertados, privados y escuelas infantiles de Las Rozas, Majadahonda, Pozuelo y Boadilla: etapas, ubicación y contacto.",
@@ -48,6 +51,7 @@ export default async function CentersPage() {
         trackingEvent="filter_applied"
         trackingPlacement="centers_filters"
       >
+        <input type="hidden" name="categoria" value="centros" />
         <div className="filter-control">
           <Search size={18} className="text-muted" />
           <input name="tag" aria-label="Buscar centros por nombre o zona" placeholder="Busca por nombre o zona..." className="filter-input" />

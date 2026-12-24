@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { createSupabaseBrowserClient, hasSupabaseBrowserConfig } from "@/lib/supabase/client";
 import { hasAnalyticsConsent, persistDirectoryEvents, pushTrackingEvent, setActiveSearchContext } from "@/lib/analytics";
 import { verticalIdForCategory } from "@/lib/verticals";
+import { classifySearchIntent } from "@/lib/search-intent";
 
 type SearchEventRecorderProps = {
   query?: string;
@@ -86,7 +87,10 @@ export default function SearchEventRecorder({ query, category, municipality, fil
     const hasSearchIntent = Boolean(query || category || municipality || Object.entries(parsedFilters).some(([key, value]) => key !== "region" && Boolean(value)));
     if (!hasSearchIntent) return;
 
-    const safeQuery = privacySafeQuery(query);
+    // Health searches can include diagnoses or sensitive information about minors.
+    // Keep only the category and aggregate counts, never the entered text.
+    const healthSearch = verticalIdForCategory(category) === "health" || classifySearchIntent(query) === "health";
+    const safeQuery = healthSearch ? null : privacySafeQuery(query);
     const safeFilters = { ...parsedFilters };
     delete safeFilters.tag;
     const parsedResults = JSON.parse(serializedResults) as SearchEventRecorderProps["results"];
@@ -101,7 +105,7 @@ export default function SearchEventRecorder({ query, category, municipality, fil
       const resolvedSearchId = searchId || window.crypto.randomUUID();
       rememberRecording(signature, resolvedSearchId);
       setActiveSearchContext(resolvedSearchId);
-      const verticalId = verticalIdForCategory(category);
+      const verticalId = healthSearch ? "health" : verticalIdForCategory(category);
       const eventParams = {
         search_id: resolvedSearchId,
         category: category,

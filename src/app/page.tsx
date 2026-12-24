@@ -31,11 +31,14 @@ import { municipalities } from "@/lib/mock-data";
 import { formatStat, getSiteStats } from "@/lib/site-stats";
 import { siteConfig } from "@/lib/site";
 
+// The public catalog changes independently of app deployments.
+export const revalidate = 3600;
+
 const heroImage = "/images/tenlo-home-hero.webp";
 
 export const metadata: Metadata = {
   title: "Tenlo | Servicios, centros y recursos para familias en Madrid noroeste",
-  description: "Encuentra actividades, apoyo escolar, campamentos, uniformes, canguros, centros educativos y recursos locales para familias de Las Rozas, Majadahonda, Pozuelo y Boadilla.",
+  description: "Encuentra actividades, apoyo escolar, campamentos, salud y bienestar, uniformes, canguros, centros educativos y recursos locales para familias de Las Rozas, Majadahonda, Pozuelo y Boadilla.",
   alternates: { canonical: "/" },
   openGraph: {
     title: "Tenlo | Servicios, centros y recursos para familias en Madrid noroeste",
@@ -53,7 +56,7 @@ const benefits = [
 const homeCategories = [
   { name: "Apoyo escolar", href: "/categoria/clases-particulares", Icon: BookOpen, color: "text-ink" },
   { name: "Actividades extraescolares", href: "/categoria/extraescolares", Icon: Sparkles, color: "text-coral" },
-  { name: "Salud y bienestar", href: "/servicios", Icon: Heart, color: "text-sage" },
+  { name: "Salud y bienestar", href: "/categoria/salud-bienestar", Icon: Heart, color: "text-sage" },
   { name: "Tecnología y clases online", href: "/buscar?tag=tecnologia", Icon: Monitor, color: "text-ink" },
   { name: "Transporte escolar", href: "/buscar?tag=transporte", Icon: Bus, color: "text-petrol" },
   { name: "Campamentos y vacaciones", href: "/categoria/extraescolares", Icon: Sparkles, color: "text-ink" },
@@ -172,6 +175,7 @@ export default async function Home() {
             </div>
             <h1 className="page-title max-w-3xl">Encuentra, compara y contacta con servicios para tu familia</h1>
             <p className="lead">Actividades, apoyo escolar, salud, tecnología, transporte y mucho más organizado por zona.</p>
+            <p className="mt-2 text-sm text-muted">Busca por servicio, sin datos personales ni información clínica de menores.</p>
             <ValidatedSearchForm className="mt-8 grid gap-3 rounded-[24px] bg-panel p-3 shadow-soft sm:grid-cols-[1fr_0.72fr_auto]" message="Indica qué quieres encontrar o dónde quieres buscar." trackingEvent="search_started" trackingPlacement="home_hero">
               <label className="flex min-h-14 items-center gap-3 rounded-2xl bg-white px-4 ring-1 ring-line">
                 <Search size={20} className="text-muted" aria-hidden />

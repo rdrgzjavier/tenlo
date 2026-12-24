@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import SaveLoginDialog from "@/components/SaveLoginDialog";
 import { pushTrackingEvent } from "@/lib/analytics";
+import { sanitizeHealthSearchParams } from "@/lib/search-intent";
 import { createSupabaseBrowserClient, hasSupabaseBrowserConfig } from "@/lib/supabase/client";
 
 type SaveSearchButtonProps = {
@@ -27,7 +28,11 @@ export default function SaveSearchButton({ category, categoryLabel, municipality
   const [notice, setNotice] = useState("");
   const [loginOpen, setLoginOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const returnPath = `${pathname}${searchParams.size ? `?${searchParams.toString()}` : ""}`;
+  const healthParams = sanitizeHealthSearchParams(new URLSearchParams(searchParams.toString()));
+  const safeParams = healthParams ?? searchParams;
+  const returnPath = `${pathname}${safeParams.size ? `?${safeParams.toString()}` : ""}`;
+  const savedQuery = healthParams ? healthParams.get("tag") ?? undefined : query;
+  const savedCategory = healthParams ? "salud-bienestar" : category;
 
   async function saveSearch() {
     if (loading || saved) return;
@@ -48,9 +53,9 @@ export default function SaveSearchButton({ category, categoryLabel, municipality
 
     const { error } = await supabase.from("saved_searches").upsert({
       user_id: authData.user.id,
-      name: savedSearchName(query, categoryLabel, municipality),
+      name: savedSearchName(savedQuery, healthParams ? "Salud y bienestar" : categoryLabel, municipality),
       search_path: returnPath.slice(0, 500),
-      category_id: category ?? null,
+      category_id: savedCategory ?? null,
       municipality: municipality ?? null
     }, { onConflict: "user_id,search_path" });
 

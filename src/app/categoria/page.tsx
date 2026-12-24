@@ -5,7 +5,7 @@ import { categories } from "@/lib/mock-data";
 
 export const metadata: Metadata = {
   title: "Categorías para familias | Tenlo",
-  description: "Explora uniformes, libros, clases, canguros, extraescolares y centros educativos por zona y centro."
+  description: "Explora uniformes, libros, clases, canguros, extraescolares, salud y bienestar y centros educativos por zona y centro."
 };
 
 export default function CategoriesPage() {

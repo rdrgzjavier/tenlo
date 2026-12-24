@@ -10,6 +10,8 @@ import SaveSearchButton from "@/components/SaveSearchButton";
 import ValidatedSearchForm from "@/components/ValidatedSearchForm";
 import { loadDirectorySnapshot } from "@/lib/directory-repository";
 import { categories, municipalities } from "@/lib/mock-data";
+import { classifySearchIntent, healthSearchCriteria, sanitizeHealthSearchParams } from "@/lib/search-intent";
+import { redirect } from "next/navigation";
 import { trackingAttrs } from "@/lib/analytics";
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -26,7 +28,11 @@ const keywordAliases: Record<string, string[]> = {
   mates: ["matematicas", "matemáticas", "mates"],
   canguro: ["canguro", "canguros", "babysitter", "cuidador"],
   cumpleanos: ["cumpleanos", "cumpleaños", "fiestas", "eventos", "sala"],
-  tecnologia: ["tecnologia", "tecnología", "robotica", "robótica", "programacion", "programación"]
+  tecnologia: ["tecnologia", "tecnología", "robotica", "robótica", "programacion", "programación"],
+  psicologo: ["psicólogo", "psicóloga", "psicología", "psicólogos", "psicólogas"],
+  psicologos: ["psicólogo", "psicóloga", "psicología", "psicólogos", "psicólogas"],
+  logopeda: ["logopeda", "logopedas", "logopedia"],
+  logopedas: ["logopeda", "logopedas", "logopedia"]
 };
 
 function normalize(value: string) {
@@ -57,10 +63,12 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const tag = value(resolvedSearchParams, "tag");
 
   let title = "Buscar recursos para familias en Madrid noroeste | Tenlo";
-  if (cat && mun) title = `${cat} en ${mun} | Tenlo`;
-  else if (cat) title = `${cat} para familias | Tenlo`;
+  const categoryLabel = categories.find((category) => category.id === cat)?.name ?? cat;
+  if (healthSearchCriteria(tag, cat)) title = municipalities.some((municipality) => municipality.name === mun) ? `Salud y bienestar en ${mun} | Tenlo` : "Salud y bienestar para familias | Tenlo";
+  else if (categoryLabel && mun) title = `${categoryLabel} en ${mun} | Tenlo`;
+  else if (categoryLabel) title = `${categoryLabel} para familias | Tenlo`;
   else if (mun) title = `Recursos para familias en ${mun} | Tenlo`;
-  else if (tag) title = `${tag} cerca del colegio | Tenlo`;
+  else if (tag) title = classifySearchIntent(tag) === "health" ? "Salud y bienestar para familias | Tenlo" : `${tag} cerca del colegio | Tenlo`;
 
   return {
     title,
@@ -76,7 +84,18 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const resolvedSearchParams = await searchParams;
-  const { listings } = await loadDirectorySnapshot();
+  const rawCriteria = new URLSearchParams(Object.entries(resolvedSearchParams).flatMap(([key, raw]) => {
+    const values = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw];
+    return values.map((value): [string, string] => [key, value]);
+  }));
+  const safeHealthCriteria = sanitizeHealthSearchParams(rawCriteria);
+  if (safeHealthCriteria) {
+    // Canonicalize before rendering or analytics mount, also for old links.
+    rawCriteria.sort();
+    safeHealthCriteria.sort();
+    if (rawCriteria.toString() !== safeHealthCriteria.toString()) redirect(`/buscar?${safeHealthCriteria}`);
+  }
+  const { listings, centers } = await loadDirectorySnapshot();
   const selected = {
     categoria: value(resolvedSearchParams, "categoria"),
     municipio: value(resolvedSearchParams, "municipio"),
@@ -96,7 +115,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     if (selected.categoria && listing.categoryId !== selected.categoria) return false;
     if (selected.municipio && listing.municipality !== selected.municipio) return false;
     if (selected.centro && listing.centerId !== selected.centro) return false;
-    if (selected.tipo && listing.publicationType !== selected.tipo) return false;
+    if (selected.tipo && ["publico", "concertado", "privado"].includes(selected.tipo)) {
+      if (listing.publicationType !== "centro" || !centers.some((center) => center.id === listing.centerId && center.type === selected.tipo)) return false;
+    } else if (selected.tipo && listing.publicationType !== selected.tipo) return false;
     if (selected.verificado === "1" && !listing.verified) return false;
     if (selected.tag) {
       const needleGroups = queryTokenGroups(selected.tag);
@@ -147,6 +168,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       <p className="label">Marketplace local moderado</p>
       <h1 className="page-title">{selected.region === "madrid" ? "Oferta para familias en Madrid" : "Buscar recursos"}</h1>
       <p className="lead">Encuentra publicaciones y servicios alrededor del centro, filtrados por zona y necesidades familiares no identificativas.</p>
+      <p className="mt-2 text-sm text-muted">Busca por servicio o especialidad, sin escribir datos personales, síntomas ni información clínica de menores.{selected.categoria === "salud-bienestar" ? " Contacta directamente con la entidad para valorar la atención." : ""}</p>
       <ValidatedSearchForm className="card mt-8 grid gap-3 p-4 md:grid-cols-[1fr_0.72fr_0.72fr_auto]" message="Escribe qué buscas o selecciona una zona o categoría." trackingEvent="search_started" trackingPlacement="search_page">
         <label className="field-label">Qué buscas<input name="tag" defaultValue={selected.tag ?? ""} className="field font-normal placeholder:text-muted" placeholder="Actividad, servicio o nombre" /></label>
         <label className="field-label">Zona<select name="municipio" defaultValue={selected.municipio ?? ""} className="field font-normal"><option value="">Todas las zonas</option>{municipalities.map((municipality) => <option key={municipality.id} value={municipality.name}>{municipality.name}</option>)}</select></label>
@@ -164,7 +186,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       ) : null}
       <div className="mt-8 grid gap-6 lg:grid-cols-[300px_1fr]">
         <ResponsiveFilterPanel>
-          <Filters selected={selected} />
+          <Filters selected={selected} centers={centers} />
         </ResponsiveFilterPanel>
         <section aria-label="Resultados de búsqueda">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -196,7 +218,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                 <Link href="/buscar" className="btn-primary">Limpiar filtros</Link>
                 <Link href="/contacto" className="btn-secondary" {...trackingAttrs("search_zero_results", { category: selected.categoria, municipality: selected.municipio, placement: "help_cta" })}>Pedir ayuda a Tenlo</Link>
-                <Link href={`/sugerencias?context=provider_suggestion&location=${encodeURIComponent(selected.municipio ?? "")}&service=${encodeURIComponent(selected.tag ?? selected.categoria ?? "")}`} className="btn-secondary" {...trackingAttrs("provider_suggestion_started", { category: selected.categoria, municipality: selected.municipio })}>Proponer proveedor</Link>
+                <Link href={`/sugerencias?context=provider_suggestion&location=${encodeURIComponent(selected.municipio ?? "")}&service=${encodeURIComponent(selected.categoria === "salud-bienestar" || classifySearchIntent(selected.tag) === "health" ? "salud-bienestar" : selected.tag ?? selected.categoria ?? "")}`} className="btn-secondary" {...trackingAttrs("provider_suggestion_started", { category: selected.categoria, municipality: selected.municipio })}>Proponer proveedor</Link>
               </div>
             </div>
           )}

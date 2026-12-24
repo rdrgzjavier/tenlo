@@ -15,8 +15,11 @@ function value(input?: string | number | null) {
 
 function verticalFor(provider: Provider) {
   const text = [provider.category, provider.businessName, ...provider.tags].join(" ").toLowerCase();
+  const identity = [provider.category, provider.businessName].join(" ").toLowerCase();
+  if (/apoyo familiar|orientaci[oó]n familiar|atenci[oó]n a (las )?familias|apoyo a las familias/.test(identity)) return "family-support";
   if (/dental|odont/.test(text)) return "dental";
-  if (/psic|salud mental|bienestar|logoped/.test(text)) return "mental-health";
+  if (/psic|salud mental|logoped/.test(text)) return "mental-health";
+  if (/apoyo familiar|orientaci[oó]n familiar|atenci[oó]n a familias|bienestar/.test(text)) return "family-support";
   if (/campamento|día sin cole|dias sin cole|vacaciones/.test(text)) return "camps";
   if (/deport|natación|natacion|pádel|padel|fútbol|futbol/.test(text)) return "sports";
   if (/academia|clase|idioma|apoyo|profesor|refuerzo/.test(text)) return "classes";
@@ -27,6 +30,7 @@ export function providerTemplateLabel(provider: Provider) {
   return {
     dental: "Clínica dental",
     "mental-health": "Salud mental y bienestar familiar",
+    "family-support": "Apoyo y orientación familiar",
     camps: "Campamentos y días sin cole",
     sports: "Actividad deportiva",
     classes: "Academia y clases",
@@ -92,6 +96,16 @@ export function providerProfileSections(provider: Provider, listing?: Listing): 
         { label: "Comedor", value: value(details.Comedor) },
         { label: "Precio", value: value(listing?.priceLabel) },
         { label: "Plazas disponibles", value: value(details.Plazas) }
+      ]
+    }],
+    "family-support": [{
+      title: "Recursos y orientación familiar",
+      fields: [
+        { label: "Servicios", value: value(details.Servicios ?? provider.description) },
+        { label: "Personas atendidas", value: value(details.Edades ?? knownAge) },
+        { label: "Modalidad", value: value(details.Modalidad) },
+        { label: "Acceso al recurso", value: value(details.Acceso) },
+        { label: "Horarios", value: value(details.Horario ?? listing?.availability) }
       ]
     }],
     "mental-health": [{

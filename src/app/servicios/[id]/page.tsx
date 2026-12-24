@@ -20,6 +20,9 @@ import { uniqueDisplayTags } from "@/lib/display-labels";
 import { ageLabel } from "@/lib/age-range";
 import type { Listing, Provider } from "@/lib/types";
 
+// The public catalog changes independently of app deployments.
+export const revalidate = 3600;
+
 const serviceFallbackImage = "https://images.pexels.com/photos/3184465/pexels-photo-3184465.jpeg?auto=compress&cs=tinysrgb&w=1600";
 
 function isPersonalProvider(provider: Provider) {
