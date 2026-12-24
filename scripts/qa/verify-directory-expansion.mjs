@@ -118,13 +118,32 @@ const sitemap = await moduleFrom("src/app/sitemap.ts", {
   "@/lib/mock-data": taxonomy, "@/lib/site": { siteConfig: { currentDomain: "https://tenlo.es" } },
   "@/lib/directory-repository": { loadDirectorySnapshot: async () => directory }
 });
-assert.equal(sitemap.revalidate, 3600, "Sitemap público se revalida sin redeploy");
+assert.equal(sitemap.dynamic, "force-dynamic", "Sitemap público se genera a partir del catálogo vigente en cada petición");
+assert.equal(sitemap.revalidate, undefined, "No volver a prerenderizar el XML con un catálogo antiguo");
 assert.equal(categoryRoute.revalidate, 3600);
 assert.equal(localRoute.revalidate, 3600);
-assert((await sitemap.default()).some(row => row.url === "https://tenlo.es/categoria/salud-bienestar"));
+// Simulate a change in the public catalog without a deployment. Verify both the
+// individual canonical URLs and all five category/locality entry points.
 directory = { ...snapshot, listings: schools };
 assert.equal((await localRoute.generateMetadata({ params: localParams })).robots.index, false);
-assert(!(await sitemap.default()).some(row => row.url === "https://tenlo.es/categoria/salud-bienestar"));
+const before = new Set((await sitemap.default()).map(row => row.url));
+assert(!before.has("https://tenlo.es/categoria/salud-bienestar"));
+const newServices = health.slice(0, zones.length);
+const newProviders = newServices.map(service => ({ id: service.id }));
+directory = { ...snapshot, providers: newProviders, listings: [...schools, ...newServices.map(service => ({ ...service, canonicalPath: `/servicios/${service.id}` }))] };
+const after = Array.from(await sitemap.default(), row => row.url);
+const guideUrls = ["https://tenlo.es/categoria/salud-bienestar", ...Array.from(taxonomy.municipalities, zone => `https://tenlo.es/${zone.slug}/salud-bienestar`)];
+for (const url of guideUrls) assert(after.includes(url) && !before.has(url));
+for (const service of newServices) {
+  const canonical = `https://tenlo.es/servicios/${service.id}`;
+  assert(after.includes(canonical) && !before.has(canonical));
+  assert(!after.includes(`https://tenlo.es/anuncios/${service.slug}`));
+}
+assert.equal(new Set(after).size, after.length, "El sitemap no debe contener duplicados");
+directory = { ...snapshot, listings: schools };
+const removed = new Set((await sitemap.default()).map(row => row.url));
+for (const service of newServices) assert(!removed.has(`https://tenlo.es/servicios/${service.id}`));
+for (const url of guideUrls) assert(!removed.has(url));
 
 const template = await moduleFrom("src/lib/provider-profile-template.ts", { "./age-range": age });
 const support = { category: "Apoyo familiar", businessName: "QA Orientación", tags: ["Orientación"], municipality: zones[0], serviceArea: zones[0] };
