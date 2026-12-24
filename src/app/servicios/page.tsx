@@ -13,6 +13,9 @@ import { uniqueDisplayTags } from "@/lib/display-labels";
 import { absoluteUrl } from "@/lib/site";
 import type { Listing, Provider } from "@/lib/types";
 
+// The public catalog changes independently of app deployments.
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   title: "Servicios para familias en Las Rozas, Majadahonda, Pozuelo y Boadilla",
   description: "Directorio local de clases particulares, extraescolares, campamentos, salud y bienestar, canguros profesionales, uniformes, libros y recursos familiares en Madrid noroeste.",

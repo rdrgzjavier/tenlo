@@ -31,6 +31,9 @@ import { municipalities } from "@/lib/mock-data";
 import { formatStat, getSiteStats } from "@/lib/site-stats";
 import { siteConfig } from "@/lib/site";
 
+// The public catalog changes independently of app deployments.
+export const revalidate = 3600;
+
 const heroImage = "/images/tenlo-home-hero.webp";
 
 export const metadata: Metadata = {

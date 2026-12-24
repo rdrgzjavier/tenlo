@@ -8,6 +8,9 @@ import { categories, municipalities } from "@/lib/mock-data";
 
 type Params = { municipio: string; categoria: string };
 
+// The public catalog changes independently of app deployments.
+export const revalidate = 3600;
+
 export function generateStaticParams() {
   return municipalities.flatMap((municipality) => categories.map((category) => ({
     municipio: municipality.slug,

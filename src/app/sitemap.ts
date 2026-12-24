@@ -5,6 +5,9 @@ import { siteConfig } from "@/lib/site";
 
 import type { Listing } from "@/lib/types";
 
+// The public catalog changes independently of app deployments.
+export const revalidate = 3600;
+
 const baseUrl = siteConfig.currentDomain;
 
 function hasPublishedListings(listings: Listing[], categoryId: string, municipalityName?: string) {

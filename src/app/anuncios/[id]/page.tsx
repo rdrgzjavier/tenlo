@@ -17,6 +17,9 @@ import { categories } from "@/lib/mock-data";
 import { ageLabel } from "@/lib/age-range";
 import type { Listing } from "@/lib/types";
 
+// The public catalog changes independently of app deployments.
+export const revalidate = 3600;
+
 export async function generateStaticParams() {
   const { listings } = await loadDirectorySnapshot();
   return listings.map((listing) => ({ id: listing.slug }));

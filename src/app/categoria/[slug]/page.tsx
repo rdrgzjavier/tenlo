@@ -4,6 +4,9 @@ import CategoryPageView from "@/components/CategoryPageView";
 import { loadDirectorySnapshot } from "@/lib/directory-repository";
 import { categories, findCategory } from "@/lib/mock-data";
 
+// The public catalog changes independently of app deployments.
+export const revalidate = 3600;
+
 export function generateStaticParams() {
   return categories.map((category) => ({ slug: category.slug }));
 }

@@ -111,6 +111,9 @@ const sitemap = await moduleFrom("src/app/sitemap.ts", {
   "@/lib/mock-data": taxonomy, "@/lib/site": { siteConfig: { currentDomain: "https://tenlo.es" } },
   "@/lib/directory-repository": { loadDirectorySnapshot: async () => directory }
 });
+assert.equal(sitemap.revalidate, 3600, "Sitemap público se revalida sin redeploy");
+assert.equal(categoryRoute.revalidate, 3600);
+assert.equal(localRoute.revalidate, 3600);
 assert((await sitemap.default()).some(row => row.url === "https://tenlo.es/categoria/salud-bienestar"));
 directory = { ...snapshot, listings: schools };
 assert.equal((await localRoute.generateMetadata({ params: localParams })).robots.index, false);
