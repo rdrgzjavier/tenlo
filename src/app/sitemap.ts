@@ -5,8 +5,9 @@ import { siteConfig } from "@/lib/site";
 
 import type { Listing } from "@/lib/types";
 
-// The public catalog changes independently of app deployments.
-export const revalidate = 3600;
+// Read the public catalog on each sitemap request. Metadata routes are cached by
+// default; the generated XML must not retain an older build-time catalog.
+export const dynamic = "force-dynamic";
 
 const baseUrl = siteConfig.currentDomain;
 
