@@ -52,6 +52,7 @@ const checks = [
   [loginRegistration.includes("captchaToken: loginCaptchaToken") && loginRegistration.includes("captchaToken: registerCaptchaToken"), "Acceso y registro deben enviar el token CAPTCHA cuando esté configurado."],
   [loginRegistration.includes('NEXT_PUBLIC_GOOGLE_AUTH_ENABLED !== "false"') && loginRegistration.includes("process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin"), "Google OAuth debe mostrarse salvo desactivación explícita y volver al dominio oficial configurado."],
   [passwordRecovery.includes("captchaToken: captchaToken"), "La recuperación debe enviar el token CAPTCHA cuando esté configurado."],
+  [passwordRecovery.includes("Abre el mensaje más reciente de Tenlo.") && passwordRecovery.includes("toca los tres puntos dentro del mensaje para ver el enlace"), "La confirmación de recuperación explica cómo mostrar un mensaje oculto en Gmail."],
   [turnstileChallenge.includes("NEXT_PUBLIC_TURNSTILE_SITE_KEY") && turnstileChallenge.includes("challenges.cloudflare.com/turnstile"), "Turnstile debe permanecer opcional y usar el servicio oficial."],
   [(passwordReset.match(/autoComplete="new-password"/g) || []).length >= 2, "El restablecimiento debe identificar ambos campos de contraseña nueva."],
   [passwordReset.includes('type={showPassword ? "text" : "password"}') && passwordReset.includes('type={showConfirmation ? "text" : "password"}') && passwordReset.includes('aria-controls="new-password" aria-pressed={showPassword}') && passwordReset.includes('aria-controls="new-password-confirmation" aria-pressed={showConfirmation}'), "El restablecimiento permite mostrar cada contraseña por separado, con controles accesibles."],
@@ -193,3 +194,21 @@ console.log("OK Directorio real: ante un fallo no se exponen datos de demostraci
 // Render the family inbox against healthy and failed data reads.
 await import("./qa/verify-family-request-list.mjs");
 await import("./qa/verify-directory-expansion.mjs");
+
+// Navigation and accessibility contracts, rebased on current public catalog.
+{
+  const [home, zone, localCategory, rootLayout, header, contact, sitemap] = await Promise.all([
+    read("src/app/page.tsx"), read("src/app/zona/[slug]/page.tsx"), read("src/app/[municipio]/[categoria]/page.tsx"),
+    read("src/app/layout.tsx"), read("src/components/Header.tsx"), read("src/app/solicitar/page.tsx"), read("src/app/sitemap.ts")
+  ]);
+  assert.ok(home.includes('aria-label="Guías por municipio"') && home.includes('href={`/zonas/${municipality.slug}`}' ));
+  assert.ok(zone.includes('listing.status === "published" && listing.municipality === municipality.name') && zone.includes('availableCategoryIds.has(category.id)') && zone.includes('href={`/${municipality.slug}/${category.slug}`}' ));
+  assert.ok(localCategory.includes('listing.status === "published"') && localCategory.includes('href: `/zonas/${municipality.slug}`'));
+  assert.ok(sitemap.includes('export const dynamic = "force-dynamic"'));
+  assert.ok(rootLayout.includes('href="#main-content"') && rootLayout.includes('<main id="main-content" tabIndex={-1}>'));
+  assert.ok(!/<main(?:\s|>)/.test(contact) && contact.includes("listingDetailPath(listing)"));
+  assert.ok(header.includes('(min-width: 64rem)') && header.includes('aria-expanded={open}') && header.includes('event.key !== "Escape"') && header.includes('menuToggle.current?.focus()'));
+  assert.ok(searchPage.includes('aria-labelledby="search-results-heading"') && searchPage.includes('id="search-results-heading"'));
+  assert.ok(searchPage.includes('key !== "region" && Boolean(value)') && searchPage.includes("{hasAnalyticsSearchIntent ? ("));
+  console.log("OK Guías locales, sitemap dinámico, landmarks, menú y serialización de búsqueda.");
+}

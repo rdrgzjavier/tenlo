@@ -329,6 +329,18 @@ export default async function Home() {
             <ZoneMapLink href="/buscar?municipio=Las%20Rozas%20de%20Madrid" label="Las Rozas de Madrid" />
             <ZoneMapLink href="/buscar?municipio=Boadilla%20del%20Monte" label="Boadilla del Monte" />
           </div>
+          <nav aria-label="Guías por municipio" className="lg:col-span-2">
+            <p className="mb-2 text-sm font-bold text-ink">Guías por municipio</p>
+            <ul className="flex flex-wrap gap-x-4 gap-y-2">
+              {municipalities.map((municipality) => (
+                <li key={municipality.id}>
+                  <Link href={`/zonas/${municipality.slug}`} prefetch={false} className="inline-block py-1 text-sm font-semibold text-ink underline underline-offset-4">
+                    Guía de {municipality.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </div>
       </section>
 

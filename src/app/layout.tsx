@@ -106,6 +106,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         ) : null}
       </head>
       <body className={`${inter.variable} ${poppins.variable} font-sans`}>
+        <a id="skip-to-content" href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[120] focus:rounded-xl focus:bg-ink focus:px-4 focus:py-3 focus:font-semibold focus:text-white">Saltar al contenido</a>
         <Header />
         <ConsentMode gtmId={gtmId} />
         <ConsentBanner />
@@ -113,7 +114,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <PageViewTracker />
         <JsonLd data={organizationSchema} />
         <JsonLd data={websiteSchema} />
-        <main>{children}</main>
+        <main id="main-content" tabIndex={-1}>{children}</main>
         <Footer />
       </body>
     </html>
