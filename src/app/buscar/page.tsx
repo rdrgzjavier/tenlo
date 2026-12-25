@@ -153,18 +153,22 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const hasOnlyUnconfirmedProviders = providerResults.length > 0 && availableProviderCount === 0;
   const selectedCategoryLabel = categories.find((category) => category.id === selected.categoria)?.name;
   const hasSearchCriteria = Boolean(Object.values(selected).some(Boolean));
+  // Match SearchEventRecorder’s existing intent gate before serializing results.
+  const hasAnalyticsSearchIntent = Object.entries(selected).some(([key, value]) => key !== "region" && Boolean(value));
 
   return (
     <div className="section-shell">
-      <SearchEventRecorder
-        query={selected.tag}
-        category={selected.categoria}
-        municipality={selected.municipio}
-        filters={selected}
-        searchId={searchId}
-        resultsCount={filtered.length}
-        results={filtered.map((listing) => ({ id: listing.id, category: listing.categoryId, municipality: listing.municipality, isProvider: listing.publicationType === "proveedor", acceptsRequests: listing.acceptsRequests === true }))}
-      />
+      {hasAnalyticsSearchIntent ? (
+        <SearchEventRecorder
+          query={selected.tag}
+          category={selected.categoria}
+          municipality={selected.municipio}
+          filters={selected}
+          searchId={searchId}
+          resultsCount={filtered.length}
+          results={filtered.map((listing) => ({ id: listing.id, category: listing.categoryId, municipality: listing.municipality, isProvider: listing.publicationType === "proveedor", acceptsRequests: listing.acceptsRequests === true }))}
+        />
+      ) : null}
       <p className="label">Marketplace local moderado</p>
       <h1 className="page-title">{selected.region === "madrid" ? "Oferta para familias en Madrid" : "Buscar recursos"}</h1>
       <p className="lead">Encuentra publicaciones y servicios alrededor del centro, filtrados por zona y necesidades familiares no identificativas.</p>
@@ -188,7 +192,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         <ResponsiveFilterPanel>
           <Filters selected={selected} centers={centers} />
         </ResponsiveFilterPanel>
-        <section aria-label="Resultados de búsqueda">
+        <section aria-labelledby="search-results-heading">
+          <h2 id="search-results-heading" className="sr-only">Resultados de búsqueda</h2>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm font-semibold text-slatecopy">{filtered.length} resultado{filtered.length === 1 ? "" : "s"}</p>
             <details className="text-right text-xs text-muted">

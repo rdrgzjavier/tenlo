@@ -17,7 +17,7 @@ export default async function ContactRequestPage({ searchParams }: { searchParam
   if (!listing) notFound();
 
   return (
-    <main className="section-shell max-w-4xl">
+    <div className="section-shell max-w-4xl">
       <Breadcrumbs items={[{ label: "Ficha", href: listingDetailPath(listing) }, { label: "Solicitar información" }]} />
       <p className="label">Contacto protegido</p>
       <h1 className="page-title">Solicitar información</h1>
@@ -25,6 +25,6 @@ export default async function ContactRequestPage({ searchParams }: { searchParam
       <section className="card mt-8 p-5 md:p-8">
         <ContactRequestForm targetId={listing.id} title={listing.title} categoryId={listing.categoryId} municipality={listing.municipality} />
       </section>
-    </main>
+    </div>
   );
 }
